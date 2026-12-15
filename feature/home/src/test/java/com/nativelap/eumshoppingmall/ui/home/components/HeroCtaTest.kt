@@ -1,6 +1,6 @@
 package com.nativelap.eumshoppingmall.ui.home.components
 
-import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.feature.home.R
 import com.nativelap.eumshoppingmall.ui.home.HomeHeroActionId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

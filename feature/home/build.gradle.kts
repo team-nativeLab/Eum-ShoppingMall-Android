@@ -20,4 +20,5 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.koin.androidx.compose)
     implementation(libs.koin.core)
+    testImplementation(libs.junit)
 }
