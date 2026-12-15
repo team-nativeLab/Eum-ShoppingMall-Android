@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -29,13 +30,18 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
+import com.nativelap.eumshoppingmall.BuildConfig
 import com.nativelap.eumshoppingmall.R
 import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.data.local.CartLineReplaceResult
+import com.nativelap.eumshoppingmall.feature.account.view.AccountRoute
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountPage
 import com.nativelap.eumshoppingmall.ui.account.view.AccountDrawerRoute
-import com.nativelap.eumshoppingmall.ui.account.view.MyPageRoute
+import com.nativelap.eumshoppingmall.ui.account.view.AccountHomeNavigationAdapter
+import com.nativelap.eumshoppingmall.ui.auth.SocialCredentialProvider
 import com.nativelap.eumshoppingmall.ui.auth.createAccountService
 import com.nativelap.eumshoppingmall.ui.auth.createLoginAuthenticator
+import com.nativelap.eumshoppingmall.ui.auth.findActivity
 import com.nativelap.eumshoppingmall.ui.auth.view.AuthLoginRoute
 import com.nativelap.eumshoppingmall.ui.benefits.CouponRoute
 import com.nativelap.eumshoppingmall.ui.benefits.PointsRoute
@@ -122,8 +128,19 @@ fun EumMainNavDisplay(
 ) {
     val navigationState = rememberEumMainNavigationState()
     val navigator = remember(navigationState) { EumMainNavigator(navigationState) }
-    val loginSession = rememberEumLoginSession()
+    val tokenStore = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SecureTokenStore>() }
+    val loginSession = rememberEumLoginSession(tokenStore.hasValidSession())
+    val sessionExpiredEvents = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus>() }
+    LaunchedEffect(sessionExpiredEvents, navigator, loginSession) {
+        sessionExpiredEvents.events.collect {
+            loginSession.markLoggedOut()
+            navigator.clearSessionAndOpenHome()
+        }
+    }
     val loginAuthenticator = remember { createLoginAuthenticator() }
+    val socialCredentials = remember { SocialCredentialProvider(BuildConfig.GOOGLE_SERVER_CLIENT_ID, BuildConfig.KAKAO_NATIVE_APP_KEY) }
+    val appAuthRepository = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository>() }
+    val context = LocalContext.current
     val accountService = remember { createAccountService() }
     val addressSelection = rememberEumAddressSelection()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -351,7 +368,7 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.MyPage> {
-                MyPageRoute(
+                AccountHomeNavigationAdapter(
                     uiModel = remember(screenDataProvider, loginSession.isLoggedIn, signedInFallbackName) {
                         val myPageUiModel = screenDataProvider.myPage()
                         val profile = if (loginSession.isLoggedIn && myPageUiModel.profile.name.isBlank()) {
@@ -380,7 +397,7 @@ fun EumMainNavDisplay(
                             entryContext.open(destination)
                         }
                     },
-                    onUnavailableAction = showUnavailableAction,
+                    onProfileClick = { entryContext.open(EumDestination.Account(AccountPage.PROFILE.name)) },
                 )
             }
             entry<EumDestination.Drawer>(
@@ -604,19 +621,33 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.Coupons> {
-                CouponRoute(
-                    uiModel = remember { screenDataProvider.coupons() },
-                    onBackClick = { navigator.goBack() },
-                    onBrowseProductsClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Home) },
-                    onPointsClick = { entryContext.open(EumDestination.Points) },
-                    onUnavailableAction = showUnavailableAction,
-                )
+                AccountRoute(AccountPage.COUPONS, onBack = { navigator.goBack() }, onWithdrawn = { })
             }
             entry<EumDestination.Points> {
-                PointsRoute(
-                    uiModel = remember { screenDataProvider.points() },
-                    onBackClick = { navigator.goBack() },
-                    onShopClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Home) },
+                AccountRoute(AccountPage.POINTS, onBack = { navigator.goBack() }, onWithdrawn = { })
+            }
+            entry<EumDestination.Account> { destination ->
+                val accountPage = runCatching { AccountPage.valueOf(destination.section) }.getOrDefault(AccountPage.PROFILE)
+                AccountRoute(
+                    initialPage = accountPage,
+                    onBack = { navigator.goBack() },
+                    onOpenPage = { page -> entryContext.open(EumDestination.Account(page.name)) },
+                    socialAvailability = mapOf("kakao" to socialCredentials.isAvailable("kakao"), "google" to socialCredentials.isAvailable("google")),
+                    onLinkSocial = { provider -> context.findActivity()?.let { socialCredentials.tokenFor(provider, it) } },
+                    onLogout = {
+                        orderScope.launch {
+                            runCatching { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository>().logout() }
+                            loginSession.markLoggedOut()
+                            navigator.clearSessionAndOpenHome()
+                        }
+                    },
+                    onWithdrawn = {
+                        orderScope.launch {
+                            appAuthRepository.clearSession()
+                            loginSession.markLoggedOut()
+                            navigator.clearSessionAndOpenHome()
+                        }
+                    },
                 )
             }
             entry<EumDestination.InquiryHistory> {
@@ -647,6 +678,8 @@ fun EumMainNavDisplay(
             entry<EumDestination.Login> { destination ->
                 AuthLoginRoute(
                     authenticator = loginAuthenticator,
+                    socialCredentials = socialCredentials,
+                    authRepository = appAuthRepository,
                     // 세션을 먼저 갱신한 뒤 이동해, 도착한 화면이 로그인 상태로 그려지게 한다.
                     onLoginSuccess = { completeAuthentication() },
                     onCloseClick = { navigator.goBack() },

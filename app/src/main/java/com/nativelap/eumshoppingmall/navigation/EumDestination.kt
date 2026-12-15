@@ -99,6 +99,9 @@ sealed interface EumDestination : NavKey {
     @Serializable
     data object Points : EumDestination
 
+    @Serializable
+    data class Account(val section: String) : EumDestination
+
     /** A-31 1:1 문의 내역. */
     @Serializable
     data object InquiryHistory : EumDestination

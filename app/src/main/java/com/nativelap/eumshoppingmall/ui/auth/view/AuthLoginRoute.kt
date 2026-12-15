@@ -1,10 +1,19 @@
 package com.nativelap.eumshoppingmall.ui.auth.view
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -17,10 +26,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.domain.AppAuthRepository
+import com.nativelap.eumshoppingmall.core.domain.AuthResult
 import com.nativelap.eumshoppingmall.ui.auth.LoginAuthResult
 import com.nativelap.eumshoppingmall.ui.auth.LoginAuthenticator
+import com.nativelap.eumshoppingmall.ui.auth.SocialCredentialProvider
+import com.nativelap.eumshoppingmall.ui.auth.findActivity
 import com.nativelap.eumshoppingmall.ui.auth.viewmodel.AuthLoginUiModel
 import com.nativelap.eumshoppingmall.ui.auth.viewmodel.AuthScreenEvent
 import com.nativelap.eumshoppingmall.ui.common.EumSnackbarHost
@@ -45,12 +60,14 @@ fun AuthLoginRoute(
     onFindEmailClick: () -> Unit = {},
     onFindPasswordClick: () -> Unit = {},
     onSignupClick: () -> Unit = {},
+    socialCredentials: SocialCredentialProvider? = null,
+    authRepository: AppAuthRepository? = null,
     // 장바구니 담기에서 온 로그인이면 한 번 보여 줄 안내 문구.
     loginNotice: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val socialLoginPreparingMessage = stringResource(R.string.flow_social_login_preparing)
+    val context = LocalContext.current
     // 안내는 이 화면 항목에서 한 번만 띄운다. 회전·재구성 때는 저장된 플래그로 다시 띄우지 않는다.
     var loginNoticeShown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(loginNotice) {
@@ -65,6 +82,19 @@ fun AuthLoginRoute(
     var isServiceUnavailable by rememberSaveable { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf(charArrayOf()) }
+    var isSocialProcessing by remember { mutableStateOf(false) }
+    var pendingSocialSignup by remember { mutableStateOf<AuthResult.SignupRequired?>(null) }
+    var socialSignupName by remember { mutableStateOf("") }
+    var socialSignupPhone by remember { mutableStateOf("") }
+    var socialTermsAgreed by remember { mutableStateOf(false) }
+    var socialPrivacyAgreed by remember { mutableStateOf(false) }
+    var socialMarketingAgreed by remember { mutableStateOf(false) }
+    val socialAvailability = remember(socialCredentials, isSocialProcessing) {
+        mapOf(
+            "kakao" to (socialCredentials?.isAvailable("kakao") == true && !isSocialProcessing),
+            "google" to (socialCredentials?.isAvailable("google") == true && !isSocialProcessing),
+        )
+    }
     DisposableEffect(Unit) {
         onDispose {
             password.fill('\u0000')
@@ -112,6 +142,7 @@ fun AuthLoginRoute(
                 isServiceUnavailable = isServiceUnavailable,
                 isSubmitEnabled = email.isNotBlank() && password.isNotEmpty() && !isSubmitting,
             ),
+            socialAvailability = socialAvailability,
             onEvent = { event ->
                 when (event) {
                     AuthScreenEvent.BackClicked,
@@ -137,22 +168,86 @@ fun AuthLoginRoute(
                         "signup" -> onSignupClick()
                     }
 
-                    // 소셜 로그인은 인증 연동 전에 성공 처리하지 않고 준비 중임을 알린다.
                     is AuthScreenEvent.SocialLoginClicked -> scope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(
-                            message = socialLoginPreparingMessage,
-                            duration = SnackbarDuration.Short,
-                        )
+                        if (isSocialProcessing) return@launch
+                        val credentials = socialCredentials ?: return@launch
+                        val repository = authRepository ?: return@launch
+                        val activity = context.findActivity() ?: return@launch
+                        isSocialProcessing = true
+                        try {
+                            val providerToken = credentials.tokenFor(event.providerId, activity) ?: return@launch
+                            when (val result = repository.socialLogin(event.providerId, providerToken)) {
+                                AuthResult.Authenticated -> onLoginSuccess()
+
+                                is AuthResult.SignupRequired -> {
+                                    pendingSocialSignup = result
+                                    socialSignupName = result.name.orEmpty()
+                                }
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            snackbarHostState.showSnackbar("소셜 로그인을 완료하지 못했습니다. 다시 시도해 주세요.", duration = SnackbarDuration.Short)
+                        } finally {
+                            isSocialProcessing = false
+                        }
                     }
 
                     else -> Unit
                 }
             },
         )
+        pendingSocialSignup?.let { signup ->
+            AlertDialog(
+                onDismissRequest = { pendingSocialSignup = null },
+                title = { Text(stringResource(R.string.auth_social_signup_title)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(socialSignupName, { socialSignupName = it }, label = { Text(stringResource(R.string.auth_social_signup_name)) }, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(socialSignupPhone, { socialSignupPhone = it }, label = { Text(stringResource(R.string.auth_social_signup_phone)) }, modifier = Modifier.fillMaxWidth())
+                        ConsentCheckRow(socialTermsAgreed, { socialTermsAgreed = it }, stringResource(R.string.auth_social_signup_terms))
+                        ConsentCheckRow(socialPrivacyAgreed, { socialPrivacyAgreed = it }, stringResource(R.string.auth_social_signup_privacy))
+                        ConsentCheckRow(socialMarketingAgreed, { socialMarketingAgreed = it }, stringResource(R.string.auth_social_signup_marketing))
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = socialSignupName.isNotBlank() && socialSignupPhone.matches(Regex("^\\d{2,3}-?\\d{3,4}-?\\d{4}$")) && socialTermsAgreed && socialPrivacyAgreed,
+                        onClick = {
+                            scope.launch {
+                                val repository = authRepository ?: return@launch
+                                try {
+                                    when (repository.completeSocialSignup(signup.signupToken, socialSignupName.trim(), socialSignupPhone, socialTermsAgreed, socialPrivacyAgreed, socialMarketingAgreed)) {
+                                        AuthResult.Authenticated -> {
+                                            pendingSocialSignup = null
+                                            onLoginSuccess()
+                                        }
+
+                                        is AuthResult.SignupRequired -> snackbarHostState.showSnackbar("가입을 완료하지 못했습니다. 다시 시도해 주세요.")
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    snackbarHostState.showSnackbar("가입을 완료하지 못했습니다. 입력 정보를 확인해 주세요.")
+                                }
+                            }
+                        },
+                    ) { Text(stringResource(R.string.auth_social_signup_submit)) }
+                },
+                dismissButton = { TextButton(onClick = { pendingSocialSignup = null }) { Text(stringResource(R.string.common_cancel)) } },
+            )
+        }
         EumSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),
         )
+    }
+}
+
+@Composable
+private fun ConsentCheckRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label)
     }
 }
