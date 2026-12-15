@@ -1,4 +1,7 @@
-plugins { alias(libs.plugins.android.library); alias(libs.plugins.kotlin.compose) }
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.compose)
+}
 
 android {
     namespace = "com.nativelap.eumshoppingmall.core.ui"
