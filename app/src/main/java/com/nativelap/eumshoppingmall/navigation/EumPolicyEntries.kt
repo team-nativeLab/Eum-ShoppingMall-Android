@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.feature.support.view.PublicContentRoute
 import com.nativelap.eumshoppingmall.ui.account.view.AccountSettingsRoute
 import com.nativelap.eumshoppingmall.ui.policy.PolicyUnavailableRoute
 import com.nativelap.eumshoppingmall.ui.policy.UsageGuideRoute
@@ -15,21 +16,13 @@ import com.nativelap.eumshoppingmall.ui.support.NotificationRoute
 internal fun EntryProviderScope<NavKey>.addPolicyEntries(context: EumEntryContext) {
     val navigator = context.navigator
     entry<EumDestination.Terms> {
-        PolicyUnavailableRoute(
-            titleRes = R.string.policy_terms_title,
-            noticeRes = R.string.policy_terms_unavailable,
-            onBackClick = { navigator.goBack() },
-        )
+        PublicContentRoute(title = "이용약관", legalType = "terms", onBack = { navigator.goBack() })
     }
     entry<EumDestination.PrivacyPolicy> {
-        PolicyUnavailableRoute(
-            titleRes = R.string.policy_privacy_title,
-            noticeRes = R.string.policy_privacy_unavailable,
-            onBackClick = { navigator.goBack() },
-        )
+        PublicContentRoute(title = "개인정보처리방침", legalType = "privacy", onBack = { navigator.goBack() })
     }
     entry<EumDestination.UsageGuide> {
-        UsageGuideRoute(onBackClick = { navigator.goBack() })
+        PublicContentRoute(title = "이용안내", legalType = "guide", onBack = { navigator.goBack() })
     }
     // 알림(A-32)과 설정(A-35)은 사이드바에서만 들어온다. 둘 다 서버 데이터·저장 경로가 없어 준비 중 상태로 연다.
     entry<EumDestination.Notifications> {

@@ -34,7 +34,7 @@ import com.nativelap.eumshoppingmall.ui.theme.eumColors
  * 여백·테두리·설명 간격은 화면별 Figma 값에 맞춰 매개변수로 받는다(기본값은 정책·이벤트 화면 값).
  */
 @Composable
-internal fun UiAuditIconInfoCard(
+fun UiAuditIconInfoCard(
     @DrawableRes iconRes: Int,
     title: String,
     description: String,

@@ -9,7 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.designsystem.R
 import com.nativelap.eumshoppingmall.ui.theme.eumColors
 
 /**

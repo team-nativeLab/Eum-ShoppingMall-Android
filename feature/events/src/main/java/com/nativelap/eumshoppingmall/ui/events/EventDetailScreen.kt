@@ -13,10 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.feature.events.R
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditIconInfoCard
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditScreenScaffold
-import com.nativelap.eumshoppingmall.ui.preview.ResponsiveUiPreview
 import com.nativelap.eumshoppingmall.ui.theme.EumShoppingMallTheme
 import com.nativelap.eumshoppingmall.ui.theme.EumSpacing
 import com.nativelap.eumshoppingmall.ui.theme.eumColors
@@ -42,6 +41,7 @@ fun EventDetailScreen(
     uiModel: EventDetailUiModel,
     onEvent: (EventDetailScreenEvent) -> Unit,
     modifier: Modifier = Modifier,
+    discountState: EventDiscountUiState = EventDiscountUiState.Loading,
 ) {
     UiAuditScreenScaffold(
         title = uiModel.title,
@@ -63,7 +63,12 @@ fun EventDetailScreen(
             UiAuditIconInfoCard(
                 iconRes = R.drawable.ic_gift,
                 title = stringResource(R.string.ui_audit_event_benefit_title),
-                description = uiModel.benefit,
+                description = when (discountState) {
+                    EventDiscountUiState.Loading -> "혜택 정보를 불러오는 중…"
+                    EventDiscountUiState.Empty -> "등록된 할인 혜택이 없습니다."
+                    is EventDiscountUiState.Data -> discountState.benefit
+                    EventDiscountUiState.Error -> "혜택 정보를 불러오지 못했습니다."
+                },
                 modifier = Modifier.padding(top = EumSpacing.x24 + EumSpacing.x4),
                 minHeight = EventDetailCardMinHeight,
             )
@@ -83,7 +88,6 @@ fun EventDetailScreen(
     }
 }
 
-@ResponsiveUiPreview
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun EventDetailScreenPreview() {
@@ -96,6 +100,7 @@ private fun EventDetailScreenPreview() {
                 participation = stringResource(R.string.ui_audit_event_how),
                 notice = stringResource(R.string.ui_audit_event_notice),
             ),
+            discountState = EventDiscountUiState.Data(stringResource(R.string.ui_audit_event_benefit)),
             onEvent = {},
         )
     }

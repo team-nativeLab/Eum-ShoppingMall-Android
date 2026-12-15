@@ -1,0 +1,22 @@
+<resources>
+    <string name="ui_audit_events_title">이벤트</string>
+    <string name="ui_audit_event_ongoing">진행 중</string>
+    <string name="ui_audit_event_upcoming">진행 예정</string>
+    <string name="ui_audit_event_ended">종료</string>
+    <string name="ui_audit_event_tab_all">전체</string>
+    <string name="ui_audit_event_empty_all">등록된 이벤트가 없습니다.</string>
+    <string name="ui_audit_event_empty_ongoing">진행 중인 이벤트가 없습니다.</string>
+    <string name="ui_audit_event_empty_upcoming">진행 예정인 이벤트가 없습니다.</string>
+    <string name="ui_audit_event_empty_ended">종료된 이벤트가 없습니다.</string>
+    <string name="ui_audit_event_summary_format">%1$s · %2$s</string>
+    <string name="ui_audit_event_period_format">%1$s – %2$s</string>
+    <string name="ui_audit_event_detail_title">현장 안전용품 특별 기획전</string>
+    <string name="ui_audit_event_period">예시 기간 · 2026.10.01–10.31</string>
+    <string name="ui_audit_event_benefit_title">혜택 안내</string>
+    <string name="ui_audit_event_benefit">안전용품을 한곳에서 확인하세요.</string>
+    <string name="ui_audit_event_how_title">참여 방법</string>
+    <string name="ui_audit_event_how">기획전 상품을 확인하고 주문을 진행해 주세요.</string>
+    <string name="ui_audit_event_notice_title">유의 사항</string>
+    <string name="ui_audit_event_notice">프로토타입 예시입니다. 실제 혜택은 운영 시 확정됩니다.</string>
+    <string name="ui_audit_browse_products">상품 보러 가기</string>
+</resources>

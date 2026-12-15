@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,11 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.feature.events.R
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditIconInfoCard
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditScreenScaffold
-import com.nativelap.eumshoppingmall.ui.preview.ResponsiveUiPreview
-import com.nativelap.eumshoppingmall.ui.support.SupportFilterChip
 import com.nativelap.eumshoppingmall.ui.theme.EumShoppingMallTheme
 import com.nativelap.eumshoppingmall.ui.theme.EumSpacing
 import com.nativelap.eumshoppingmall.ui.theme.eumColors
@@ -66,11 +65,7 @@ fun EventListScreen(
                 horizontalArrangement = Arrangement.spacedBy(EumSpacing.x8),
             ) {
                 EventListTab.entries.forEach { tab ->
-                    SupportFilterChip(
-                        label = stringResource(tab.labelRes()),
-                        isSelected = tab == selectedTab,
-                        onClick = { onEvent(EventListScreenEvent.TabSelected(tab)) },
-                    )
+                    FilterChip(selected = tab == selectedTab, onClick = { onEvent(EventListScreenEvent.TabSelected(tab)) }, label = { Text(stringResource(tab.labelRes())) })
                 }
             }
             if (visibleEvents.isEmpty()) {
@@ -132,7 +127,6 @@ private fun EventPeriodStatus.labelRes(): Int = when (this) {
 // Figma 이벤트 카드 높이 80dp(EumSpacing 토큰에 없음).
 private val EventCardMinHeight = 80.dp
 
-@ResponsiveUiPreview
 @Preview(showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun EventListScreenPreview() {

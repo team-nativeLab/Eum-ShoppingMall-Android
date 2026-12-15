@@ -12,7 +12,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyDefaults
 import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemType
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemUiModel
@@ -33,6 +35,7 @@ import com.nativelap.eumshoppingmall.ui.catalog.CartEditOutcome
 import com.nativelap.eumshoppingmall.ui.catalog.cartEditNoticeToShow
 import com.nativelap.eumshoppingmall.ui.catalog.cartShippingFeeWon
 import com.nativelap.eumshoppingmall.ui.catalog.formatWonLabel
+import com.nativelap.eumshoppingmall.ui.catalog.shippingPolicyStatusLabel
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -67,6 +70,7 @@ fun CartRoute(
     onEditOutcomeChange: (CartEditOutcome?) -> Unit = {},
     onEditOutcomeCleared: (serial: Long) -> Unit = {},
 ) {
+    val shippingPolicySnapshot by ShippingPolicyDefaults.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val priceLabels = CartPriceLabels(
@@ -132,7 +136,7 @@ fun CartRoute(
 
     val productWon = cartProductAmountWon(items)
     // 배송비는 선택한 상품금액 합계 기준 규칙에서 구한다(F1). 선택이 없거나 금액을 모르면 주문 단계에서 계산한다.
-    val shippingWon = productWon?.takeIf { total -> total > 0L }?.let { total -> cartShippingFeeWon(total) }
+    val shippingWon = productWon?.takeIf { total -> total > 0L }?.let { total -> cartShippingFeeWon(total, shippingPolicySnapshot) }
     val expectedWon = if (productWon != null && shippingWon != null) {
         try {
             Math.addExact(productWon, shippingWon)
@@ -151,7 +155,7 @@ fun CartRoute(
             formatWon = ::formatWonLabel,
         ),
         shippingFeeLabel = when (shippingWon) {
-            null -> shippingAtOrderLabel
+            null -> shippingPolicyStatusLabel(shippingPolicySnapshot).ifBlank { shippingAtOrderLabel }
             0L -> freeShippingLabel
             else -> formatWonLabel(shippingWon)
         },

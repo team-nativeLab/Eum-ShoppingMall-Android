@@ -24,14 +24,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.scene.DialogSceneStrategy
 import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyDefaults
 import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.data.local.CartLineReplaceResult
+import com.nativelap.eumshoppingmall.feature.support.view.MemberInquiryPendingScreen
+import com.nativelap.eumshoppingmall.feature.support.view.PublicContentRoute
+import com.nativelap.eumshoppingmall.feature.support.view.SupportApiHomeRoute
 import com.nativelap.eumshoppingmall.ui.account.view.AccountDrawerRoute
 import com.nativelap.eumshoppingmall.ui.account.view.MyPageRoute
 import com.nativelap.eumshoppingmall.ui.auth.createAccountService
@@ -81,7 +86,6 @@ import com.nativelap.eumshoppingmall.ui.recent.RecentProductsRoute
 import com.nativelap.eumshoppingmall.ui.screendata.ShoppingScreenDataProvider
 import com.nativelap.eumshoppingmall.ui.splash.SplashOverlay
 import com.nativelap.eumshoppingmall.ui.support.CustomerSupportRoute
-import com.nativelap.eumshoppingmall.ui.support.InquiryHistoryRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -115,6 +119,7 @@ fun EumMainNavDisplay(
     onReplaceCartLine: suspend (sourceLineId: String, replacement: CartLine) -> CartLineReplaceResult,
     modifier: Modifier = Modifier,
 ) {
+    val shippingPolicySnapshot by ShippingPolicyDefaults.state.collectAsStateWithLifecycle()
     val navigationState = rememberEumMainNavigationState()
     val navigator = remember(navigationState) { EumMainNavigator(navigationState) }
     val loginSession = rememberEumLoginSession()
@@ -210,16 +215,16 @@ fun EumMainNavDisplay(
         destinationForCategoryIfAvailable(categoryId, screenDataProvider.productList(categoryId))
             ?.let { destination -> navigator.push(destination) }
     }
-    val entryProvider = remember(navigationState, navigator, screenDataProvider, addressSelection, entryContext, loginSession, loginAuthenticator, accountService, onAddToCart, showUnavailableAction, signedInFallbackName) {
+    val entryProvider = remember(navigationState, navigator, screenDataProvider, addressSelection, entryContext, loginSession, loginAuthenticator, accountService, onAddToCart, showUnavailableAction, signedInFallbackName, shippingPolicySnapshot) {
         entryProvider<NavKey> {
             entry<EumDestination.Home> {
                 HomeRoute(
                     // 홈 카테고리는 카테고리 탭과 같은 공통 정의를 쓰고, 고르면 그 카테고리 상품 목록으로 간다.
                     categories = remember { CatalogCategoryDefinitions.homeItems() },
-                    recommendedProducts = remember { screenDataProvider.homeRecommendedProducts() },
-                    todayProducts = remember { screenDataProvider.homeTodayProducts() },
-                    discountProducts = remember { screenDataProvider.homeDiscountProducts() },
-                    bestSellerProducts = remember { screenDataProvider.homeBestSellerProducts() },
+                    recommendedProducts = remember(shippingPolicySnapshot) { screenDataProvider.homeRecommendedProducts() },
+                    todayProducts = remember(shippingPolicySnapshot) { screenDataProvider.homeTodayProducts() },
+                    discountProducts = remember(shippingPolicySnapshot) { screenDataProvider.homeDiscountProducts() },
+                    bestSellerProducts = remember(shippingPolicySnapshot) { screenDataProvider.homeBestSellerProducts() },
                     cartItemCount = currentCartItemCount,
                     selectedTab = MainNavigationTab.Home,
                     // 홈 검색바는 검색 탭 루트를 연다. navigateToTab은 탭의 이전 기록(검색 결과)을 되살리므로 쓰지 않는다.
@@ -272,7 +277,7 @@ fun EumMainNavDisplay(
                     editOutcome = cartEditOutcome,
                     onEditOutcomeChange = { outcome -> cartEditOutcome = outcome },
                     onEditOutcomeCleared = { serial -> cartEditOutcome = cartEditOutcome.clearedIfShown(serial) },
-                    fallback = remember { screenDataProvider.cart() },
+                    fallback = remember(shippingPolicySnapshot) { screenDataProvider.cart() },
                     onQuantityChanged = onCartQuantityChanged,
                     onItemsRemoved = onCartItemsRemoved,
                     onCartLinesRestored = onCartLinesRestored,
@@ -386,7 +391,7 @@ fun EumMainNavDisplay(
             }
             entry<EumDestination.ProductList> { destination ->
                 CatalogProductListRoute(
-                    uiModel = remember(destination) { screenDataProvider.productList(destination.categoryId, destination.preset) },
+                    uiModel = remember(destination, shippingPolicySnapshot) { screenDataProvider.productList(destination.categoryId, destination.preset) },
                     selectedTab = LocalEumOwnerTab.current,
                     cartItemCount = currentCartItemCount,
                     onTabSelected = navigator::navigateToTab,
@@ -404,7 +409,7 @@ fun EumMainNavDisplay(
             }
             entry<EumDestination.SearchResults> { destination ->
                 CatalogSearchResultsRoute(
-                    uiModel = remember(destination) { screenDataProvider.searchResults(destination.query) },
+                    uiModel = remember(destination, shippingPolicySnapshot) { screenDataProvider.searchResults(destination.query) },
                     selectedTab = LocalEumOwnerTab.current,
                     cartItemCount = currentCartItemCount,
                     onTabSelected = navigator::navigateToTab,
@@ -430,7 +435,7 @@ fun EumMainNavDisplay(
             }
             entry<EumDestination.ProductDetail> { destination ->
                 CatalogProductDetailRoute(
-                    uiModel = remember(destination) { screenDataProvider.productDetail(destination.productId) },
+                    uiModel = remember(destination, shippingPolicySnapshot) { screenDataProvider.productDetail(destination.productId) },
                     onBackClick = { navigator.goBack() },
                     onCartClick = { navigator.navigateToTab(MainNavigationTab.Cart) },
                     onBuyNowClick = { lines ->
@@ -462,7 +467,7 @@ fun EumMainNavDisplay(
             }
             entry<EumDestination.CheckoutAddress> { destination ->
                 CheckoutAddressRoute(
-                    uiModel = remember(destination, activeCheckoutOrder) {
+                    uiModel = remember(destination, activeCheckoutOrder, shippingPolicySnapshot) {
                         checkoutUiModelForOrder(activeCheckoutOrder, screenDataProvider.checkout(), checkoutUnavailableLabel)
                     },
                     onBackClick = { navigator.goBack() },
@@ -481,7 +486,7 @@ fun EumMainNavDisplay(
             }
             entry<EumDestination.CheckoutPayment> { destination ->
                 CheckoutPaymentRoute(
-                    uiModel = remember(destination, activeCheckoutOrder) {
+                    uiModel = remember(destination, activeCheckoutOrder, shippingPolicySnapshot) {
                         checkoutUiModelForOrder(activeCheckoutOrder, screenDataProvider.checkout(), checkoutUnavailableLabel)
                     },
                     onBackClick = { navigator.goBack() },
@@ -586,18 +591,15 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.InquiryHistory> {
-                InquiryHistoryRoute(
-                    items = remember { screenDataProvider.inquiryHistory() },
-                    onBackClick = { navigator.goBack() },
-                    onItemClick = { inquiryId -> entryContext.open(EumDestination.InquiryDetail(inquiryId)) },
-                    onWriteClick = { entryContext.open(EumDestination.InquiryWrite()) },
+                MemberInquiryPendingScreen(
+                    onBack = { navigator.goBack() },
+                    onWriteGuestInquiry = { entryContext.open(EumDestination.InquiryWrite()) },
                 )
             }
             entry<EumDestination.CustomerSupport> {
-                CustomerSupportRoute(
-                    uiModel = remember { screenDataProvider.customerSupport() },
-                    onBackClick = { navigator.goBack() },
-                    onInquiryClick = { entryContext.open(EumDestination.InquiryWrite()) },
+                SupportApiHomeRoute(
+                    onBack = { navigator.goBack() },
+                    onWriteInquiry = { entryContext.open(EumDestination.InquiryWrite()) },
                 )
             }
             entry<EumDestination.EventList> {
@@ -608,11 +610,7 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.CompanyIntro> {
-                CompanyIntroRoute(
-                    uiModel = remember { screenDataProvider.companyIntro() },
-                    onBackClick = { navigator.goBack() },
-                    onUnavailableAction = showUnavailableAction,
-                )
+                PublicContentRoute(title = "회사 소개", fixedCode = "company", companyInfo = true, onBack = { navigator.goBack() })
             }
             entry<EumDestination.Login> { destination ->
                 AuthLoginRoute(
