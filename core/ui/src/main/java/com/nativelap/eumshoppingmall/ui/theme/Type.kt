@@ -7,7 +7,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.ui.R
 
 /** Typography styles from the Figma app page. Figma letter spacing is stored as a percentage. */
 object EumTypographyTokens {

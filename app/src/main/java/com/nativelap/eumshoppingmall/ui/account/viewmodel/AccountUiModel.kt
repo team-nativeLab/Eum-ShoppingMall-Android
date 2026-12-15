@@ -35,6 +35,7 @@ data class MyPageUiModel(
     val orderRows: List<AccountMenuRowUiModel>,
     val supportRows: List<AccountMenuRowUiModel>,
     val recentProducts: List<CatalogProductUiModel>,
+    val pointBalance: Long? = null,
 )
 
 data class AccountProfileEditUiModel(

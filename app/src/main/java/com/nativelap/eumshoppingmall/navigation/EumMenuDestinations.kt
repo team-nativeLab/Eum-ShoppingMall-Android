@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.navigation
 
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountPage
 import com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset
 
 /**
@@ -33,16 +34,20 @@ object EumMenuDestinations {
         "orders" -> EumDestination.OrderHistory
         "favorites" -> EumDestination.Favorites
         "recent" -> EumDestination.RecentProducts
-        "coupons" -> EumDestination.Coupons
-        "points" -> EumDestination.Points
+        "coupons" -> EumDestination.Account(AccountPage.COUPONS.name)
+        "points" -> EumDestination.Account(AccountPage.POINTS.name)
         else -> null
     }
 
     /** A-11 마이 화면의 메뉴 행 ID(MyPageScreenEvent.MenuRowClicked). */
     fun myPageMenuRow(rowId: String): EumDestination? = when (rowId) {
+        "profile" -> EumDestination.Account(AccountPage.PROFILE.name)
+        "addresses" -> EumDestination.Account(AccountPage.ADDRESSES.name)
         "inquiries" -> EumDestination.InquiryHistory
         "customer" -> EumDestination.CustomerSupport
         "returns" -> EumDestination.ClaimHub
+        "business" -> EumDestination.Account(AccountPage.BUSINESS.name)
+        "social" -> EumDestination.Account(AccountPage.SOCIAL.name)
         else -> null
     }
 }
