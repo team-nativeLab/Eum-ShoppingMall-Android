@@ -1,5 +1,7 @@
 package com.nativelap.eumshoppingmall.ui.screendata
 
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicy
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyDefaults
 import com.nativelap.eumshoppingmall.navigation.EumDestination
 import com.nativelap.eumshoppingmall.navigation.destinationForCategoryIfAvailable
 import com.nativelap.eumshoppingmall.ui.catalog.CATALOG_ALL_CATEGORY_ID
@@ -10,10 +12,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class SampleShoppingScreenDataProviderTest {
     private val provider = SampleShoppingScreenDataProvider
+
+    @Before
+    fun setAvailableShippingPolicy() {
+        ShippingPolicyDefaults.publish(
+            ShippingPolicy(
+                shippingFee = 3_000L,
+                freeShippingThreshold = 50_000L,
+                remoteAreaFeeEnabled = false,
+                jejuExtraFee = 0L,
+                islandExtraFee = 0L,
+                returnShippingFee = 0L,
+                exchangeShippingFee = 0L,
+            ),
+        )
+    }
 
     @Test
     fun mockProductsCarryNoProductRankBecauseRankIsSectionOrder() {
