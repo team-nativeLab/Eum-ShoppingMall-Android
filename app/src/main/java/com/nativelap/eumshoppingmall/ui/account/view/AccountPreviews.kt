@@ -8,6 +8,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.nativelap.eumshoppingmall.feature.account.view.AccountHomeScreen
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountHomeEvent
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountHomeRecentProduct
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountHomeTab
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountHomeUiModel
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountAddressFormUiModel
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountAddressListUiModel
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountAddressUiModel
@@ -22,6 +27,8 @@ import com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogProductUiModel
 import com.nativelap.eumshoppingmall.ui.preview.ResponsiveUiPreview
 import com.nativelap.eumshoppingmall.ui.theme.EumShoppingMallTheme
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountMenuRowUiModel as FeatureMenuRow
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountShortcutUiModel as FeatureShortcut
 
 private val previewProfile = AccountProfileUiModel(
     name = "홍길동",
@@ -82,29 +89,19 @@ private fun AccountDrawerGuestPreview() {
 @Composable
 private fun MyPageMemberPreview() {
     EumShoppingMallTheme {
-        MyPageScreen(
-            MyPageUiModel(
+        AccountHomeScreen(
+            AccountHomeUiModel(
                 isLoggedIn = true,
-                profile = previewProfile,
-                shortcuts = listOf(
-                    AccountShortcutUiModel("orders", "주문내역"),
-                    AccountShortcutUiModel("favorites", "찜한 상품"),
-                    AccountShortcutUiModel("recent", "최근 본 상품"),
-                    AccountShortcutUiModel("coupons", "쿠폰함"),
-                    AccountShortcutUiModel("points", "적립금"),
-                ),
-                orderStatuses = listOf(
-                    AccountOrderStatusUiModel("입금대기", "0"),
-                    AccountOrderStatusUiModel("결제완료", "0"),
-                    AccountOrderStatusUiModel("배송준비", "0"),
-                    AccountOrderStatusUiModel("배송중", "0"),
-                    AccountOrderStatusUiModel("배송완료", "0"),
-                ),
-                orderRows = listOf(AccountMenuRowUiModel("returns", "취소·반품·교환")),
-                supportRows = listOf(AccountMenuRowUiModel("inquiries", "1:1 문의 내역"), AccountMenuRowUiModel("customer", "고객센터")),
+                memberName = "홍길동",
+                email = "example@email.com",
+                phone = "010-0000-0000",
+                shortcuts = listOf(FeatureShortcut("orders", "주문내역"), FeatureShortcut("coupons", "쿠폰함"), FeatureShortcut("points", "적립금")),
+                orderRows = listOf(FeatureMenuRow("returns", "취소·반품·교환")),
+                supportRows = listOf(FeatureMenuRow("inquiries", "1:1 문의 내역"), FeatureMenuRow("customer", "고객센터")),
                 recentProducts = emptyList(),
             ),
-            {},
+            cartItemCount = 0,
+            onEvent = {},
         )
     }
 }
@@ -114,23 +111,19 @@ private fun MyPageMemberPreview() {
 @Composable
 private fun MyPageGuestPreview() {
     EumShoppingMallTheme {
-        MyPageScreen(
-            MyPageUiModel(
+        AccountHomeScreen(
+            AccountHomeUiModel(
                 isLoggedIn = false,
-                profile = previewProfile,
+                memberName = "",
+                email = "",
+                phone = "",
                 shortcuts = emptyList(),
-                orderStatuses = emptyList(),
                 orderRows = emptyList(),
-                supportRows = listOf(AccountMenuRowUiModel("customer", "고객센터")),
-                recentProducts = List(3) { index ->
-                    CatalogProductUiModel(
-                        id = "preview-recent-$index",
-                        name = "제품명",
-                        price = CatalogPriceUiModel.Available(currentLabel = "₩10,000"),
-                    )
-                },
+                supportRows = listOf(FeatureMenuRow("customer", "고객센터")),
+                recentProducts = List(3) { index -> AccountHomeRecentProduct("preview-recent-$index", "제품명", "₩10,000") },
             ),
-            {},
+            cartItemCount = 0,
+            onEvent = {},
         )
     }
 }
