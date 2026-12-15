@@ -1,6 +1,7 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
     alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.spotless)
@@ -14,11 +15,11 @@ val ktlintEditorConfig =
 
 spotless {
     kotlin {
-        target("app/src/**/*.kt")
+        target("app/src/**/*.kt", "core/*/src/**/*.kt", "feature/*/src/**/*.kt")
         ktlint(libs.versions.ktlint.get()).editorConfigOverride(ktlintEditorConfig)
     }
     kotlinGradle {
-        target("*.gradle.kts", "app/*.gradle.kts")
+        target("*.gradle.kts", "app/*.gradle.kts", "core/*/build.gradle.kts", "feature/*/build.gradle.kts")
         ktlint(libs.versions.ktlint.get()).editorConfigOverride(ktlintEditorConfig)
     }
 }
