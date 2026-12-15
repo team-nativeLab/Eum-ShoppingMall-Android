@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="catalog_quick_add_to_cart">담기</string>
+    <string name="common_page_count">%1$d / %2$d</string>
+    <string name="home_best_category_all">전체</string>
+    <string name="home_best_sellers">베스트 셀러</string>
+    <string name="home_best_sellers_see_all">베스트 셀러 전체 보기</string>
+    <string name="home_cart_badge_content_description">장바구니 %1$d개</string>
+    <string name="home_discount_products">할인 상품</string>
+    <string name="home_featured_brands">대표 브랜드</string>
+    <string name="home_hero_browse_products">상품 둘러보기</string>
+    <string name="home_hero_company_action">회사소개 보기</string>
+    <string name="home_hero_custom_description">공간과 환경에 맞는 최적의 안전 솔루션을 제안합니다.</string>
+    <string name="home_hero_custom_eyebrow">CUSTOM SOLUTION</string>
+    <string name="home_hero_custom_image_description">공간 설계도를 활용한 맞춤 안전 솔루션 배너 이미지</string>
+    <string name="home_hero_custom_title">현장에 꼭 맞는,\n맞춤 안전 솔루션.</string>
+    <string name="home_hero_safe_description">안전용품과 현장 자재를 둘러보고 필요한 상품을 찾아보세요.</string>
+    <string name="home_hero_safe_eyebrow">SAFE TOMORROW</string>
+    <string name="home_hero_safe_image_description">현장의 안전을 강조하는 배너 이미지</string>
+    <string name="home_hero_safe_title">사람이 있는 곳에,\n더 안전한 내일을.</string>
+    <string name="home_hero_sustainable_description">제조부터 현장까지, 안전의 기준을 지킵니다.</string>
+    <string name="home_hero_sustainable_eyebrow">SUSTAINABLE VALUE</string>
+    <string name="home_hero_sustainable_image_description">지속 가능한 안전 가치를 소개하는 배너 이미지</string>
+    <string name="home_hero_sustainable_title">지속 가능한\n안전의 가치.</string>
+    <string name="home_open_menu">메뉴 열기</string>
+    <string name="home_product_favorite_add">%1$s 찜하기</string>
+    <string name="home_product_favorite_remove">%1$s 찜 해제</string>
+    <string name="home_product_image_placeholder">상품 이미지</string>
+    <string name="home_product_price_unknown">가격 정보 없음</string>
+    <string name="home_products_empty">등록된 상품이 없습니다.</string>
+    <string name="home_recommended_products">추천 상품</string>
+    <string name="home_search_hint">어떤 상품을 찾고 계신가요?</string>
+    <string name="home_see_more">더보기</string>
+    <string name="home_tab_cart">장바구니</string>
+    <string name="home_tab_categories">카테고리</string>
+    <string name="home_tab_home">홈</string>
+    <string name="home_tab_my_page">마이</string>
+    <string name="home_tab_search">검색</string>
+    <string name="home_today_products">오늘의 상품</string>
+    <string name="product_price_undisclosed">가격 미표시</string>
+    <string name="product_purchase_unavailable">구매 불가</string>
+    <string name="product_sold_out">품절</string>
+</resources>
