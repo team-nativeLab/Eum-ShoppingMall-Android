@@ -10,6 +10,8 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:model"))
     implementation(project(":core:domain"))
+    implementation(project(":core:session"))
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.koin.core)
     testImplementation(libs.junit)
     testImplementation(libs.koin.test)

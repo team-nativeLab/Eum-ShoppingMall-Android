@@ -179,6 +179,12 @@ private fun RecentProductCard(
                     style = EumTypographyTokens.priceM,
                     color = if (product.isSoldOut) MaterialTheme.eumColors.textTertiary else MaterialTheme.eumColors.textSecondary,
                 )
+
+                CatalogPriceUiModel.Unknown -> Text(
+                    stringResource(com.nativelap.eumshoppingmall.feature.catalog.R.string.product_price_unknown),
+                    style = EumTypographyTokens.priceM,
+                    color = MaterialTheme.eumColors.textSecondary,
+                )
             }
         }
     }

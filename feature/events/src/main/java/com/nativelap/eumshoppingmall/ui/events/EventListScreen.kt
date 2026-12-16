@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.nativelap.eumshoppingmall.feature.events.R
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditIconInfoCard
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditScreenScaffold
+import com.nativelap.eumshoppingmall.ui.preview.ResponsiveUiPreview
+import com.nativelap.eumshoppingmall.ui.support.SupportFilterChip
 import com.nativelap.eumshoppingmall.ui.theme.EumShoppingMallTheme
 import com.nativelap.eumshoppingmall.ui.theme.EumSpacing
 import com.nativelap.eumshoppingmall.ui.theme.eumColors
@@ -30,9 +31,11 @@ import java.time.LocalDate
 data class EventUiModel(
     val id: String,
     val title: String,
-    val startDate: LocalDate,
-    val endDate: LocalDate,
+    val startDate: LocalDate?,
+    val endDate: LocalDate?,
     @param:DrawableRes val iconRes: Int,
+    val status: String? = null,
+    val subtitle: String? = null,
 )
 
 sealed interface EventListScreenEvent {
@@ -65,7 +68,11 @@ fun EventListScreen(
                 horizontalArrangement = Arrangement.spacedBy(EumSpacing.x8),
             ) {
                 EventListTab.entries.forEach { tab ->
-                    FilterChip(selected = tab == selectedTab, onClick = { onEvent(EventListScreenEvent.TabSelected(tab)) }, label = { Text(stringResource(tab.labelRes())) })
+                    SupportFilterChip(
+                        label = stringResource(tab.labelRes()),
+                        isSelected = tab == selectedTab,
+                        onClick = { onEvent(EventListScreenEvent.TabSelected(tab)) },
+                    )
                 }
             }
             if (visibleEvents.isEmpty()) {
@@ -81,19 +88,23 @@ fun EventListScreen(
                     verticalArrangement = Arrangement.spacedBy(EumSpacing.x12),
                 ) {
                     visibleEvents.forEach { event ->
-                        val status = eventPeriodStatus(event.startDate, event.endDate, today)
+                        val status = event.status?.toPeriodStatus()
+                            ?: event.startDate?.let { start -> event.endDate?.let { end -> eventPeriodStatus(start, end, today) } }
+                            ?: EventPeriodStatus.Ongoing
+                        val period = if (event.startDate != null && event.endDate != null) {
+                            stringResource(
+                                R.string.ui_audit_event_period_format,
+                                formatEventDate(event.startDate),
+                                formatEventDate(event.endDate),
+                            )
+                        } else {
+                            null
+                        }
                         UiAuditIconInfoCard(
                             iconRes = event.iconRes,
                             title = stringResource(status.labelRes()),
-                            description = stringResource(
-                                R.string.ui_audit_event_summary_format,
-                                event.title,
-                                stringResource(
-                                    R.string.ui_audit_event_period_format,
-                                    formatEventDate(event.startDate),
-                                    formatEventDate(event.endDate),
-                                ),
-                            ),
+                            description = listOfNotNull(event.subtitle?.takeIf(String::isNotBlank), period)
+                                .joinToString(" · ").ifBlank { event.title },
                             minHeight = EventCardMinHeight,
                             onClick = { onEvent(EventListScreenEvent.EventClicked(event.id)) },
                         )
@@ -126,20 +137,3 @@ private fun EventPeriodStatus.labelRes(): Int = when (this) {
 
 // Figma 이벤트 카드 높이 80dp(EumSpacing 토큰에 없음).
 private val EventCardMinHeight = 80.dp
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 844)
-@Composable
-private fun EventListScreenPreview() {
-    EumShoppingMallTheme {
-        EventListScreen(
-            events = listOf(
-                EventUiModel("event-1", "현장 안전용품 특별 기획전", LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), R.drawable.ic_calendar),
-                EventUiModel("event-2", "겨울맞이 안전장비 할인", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), R.drawable.ic_calendar),
-                EventUiModel("event-3", "신규 회원 웰컴 혜택", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30), R.drawable.ic_clock),
-            ),
-            today = LocalDate.of(2026, 11, 23),
-            selectedTab = EventListTab.All,
-            onEvent = {},
-        )
-    }
-}

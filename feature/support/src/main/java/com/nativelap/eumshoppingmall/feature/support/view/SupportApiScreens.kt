@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +37,7 @@ import com.nativelap.eumshoppingmall.feature.support.viewmodel.InquirySubmitStat
 import com.nativelap.eumshoppingmall.feature.support.viewmodel.LoadState
 import com.nativelap.eumshoppingmall.feature.support.viewmodel.PrivacyConsentPolicyState
 import com.nativelap.eumshoppingmall.feature.support.viewmodel.SupportApiUiState
+import com.nativelap.eumshoppingmall.feature.support.viewmodel.isGuestInquirySubmissionAllowed
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditPrimaryButton
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditScreenScaffold
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditSectionCard
@@ -206,7 +208,16 @@ internal fun InquiryWriteContent(
         onBackClick = onBack,
         bottomActionLabel = "문의 등록",
         onBottomActionClick = onSubmit,
-        isBottomActionEnabled = privacyConsentPolicy is PrivacyConsentPolicyState.Available && submitState != InquirySubmitState.Submitting && submitState !is InquirySubmitState.Accepted,
+        isBottomActionEnabled = isGuestInquirySubmissionAllowed(
+            type,
+            title,
+            content,
+            phone,
+            email,
+            privacyAgreed,
+            privacyConsentPolicy,
+            submitState,
+        ),
     ) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(top = EumSpacing.x20, bottom = EumSpacing.x40), verticalArrangement = Arrangement.spacedBy(EumSpacing.x16)) {
             Text("문의 내용을 남겨 주시면 확인 후 답변드릴게요.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.eumColors.textSecondary)
@@ -239,7 +250,10 @@ internal fun InquiryWriteContent(
 
                 PrivacyConsentPolicyState.Error -> {
                     Text("개인정보처리방침을 불러오지 못해 문의를 접수할 수 없습니다. 다시 시도해 주세요.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    TextButton(onClick = onPrivacyPolicyRetry) { Text("개인정보처리방침 다시 확인") }
+                    TextButton(
+                        onClick = onPrivacyPolicyRetry,
+                        modifier = Modifier.heightIn(min = EumSpacing.x52),
+                    ) { Text("개인정보처리방침 다시 확인") }
                 }
 
                 is PrivacyConsentPolicyState.Available -> Text("개인정보처리방침을 확인했습니다.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.eumColors.textSecondary)
@@ -277,28 +291,38 @@ internal fun InquiryWriteContent(
 
 @Composable
 internal fun PublicContentContent(title: String, state: SupportApiUiState, legalType: String?, fixedCode: String?, companyInfo: Boolean, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(EumSpacing.x20), verticalArrangement = Arrangement.spacedBy(EumSpacing.x12)) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(EumSpacing.x20), verticalArrangement = Arrangement.spacedBy(EumSpacing.x12)) {
         Button(onClick = onBack) { Text("뒤로") }
         Text(title, style = MaterialTheme.typography.headlineMedium)
         when {
             legalType != null -> {
-                when (val document = state.legalDocument) {
+                val legalDocument = state.legalDocument
+                val isPlaceholderGuide = legalType == "guide" &&
+                    (legalDocument as? LoadState.Data)?.value?.content?.let(::isDevelopmentPlaceholderContent) == true
+                when (val document = legalDocument) {
                     null, LoadState.Loading -> Text("불러오는 중…")
 
                     LoadState.Empty -> Text("등록된 문서가 없습니다.")
 
                     is LoadState.Error -> Text(document.message)
 
-                    is LoadState.Data -> {
+                    is LoadState.Data -> if (isPlaceholderGuide) {
+                        UiAuditSectionCard(
+                            "이용안내 준비 중",
+                            "현재 서버가 개발용 예시를 제공하고 있어 실제 이용안내로 사용할 수 없습니다. 운영 안내가 준비되면 다시 확인해 주세요.",
+                        )
+                    } else {
                         Text(document.value.content?.takeIf(String::isNotBlank) ?: "문서 내용을 준비 중입니다.")
                     }
                 }
-                Text("문서 버전", style = MaterialTheme.typography.titleLarge)
-                when (val versions = state.legalDocumentVersions) {
-                    null, LoadState.Loading -> Text("문서 버전을 불러오는 중…")
-                    LoadState.Empty -> Text("등록된 문서 버전이 없습니다.")
-                    is LoadState.Error -> Text("문서 본문은 표시했지만 버전 이력을 불러오지 못했습니다.")
-                    is LoadState.Data -> versions.value.forEach { version -> Text("${version.title} · ${version.version} · ${version.effectiveAt}") }
+                if (!isPlaceholderGuide) {
+                    Text("문서 버전", style = MaterialTheme.typography.titleLarge)
+                    when (val versions = state.legalDocumentVersions) {
+                        null, LoadState.Loading -> Text("문서 버전을 불러오는 중…")
+                        LoadState.Empty -> Text("등록된 문서 버전이 없습니다.")
+                        is LoadState.Error -> Text("문서 본문은 표시했지만 버전 이력을 불러오지 못했습니다.")
+                        is LoadState.Data -> versions.value.forEach { version -> Text("${version.title} · ${version.version} · ${version.effectiveAt}") }
+                    }
                 }
             }
 
@@ -354,12 +378,16 @@ internal fun PublicContentContent(title: String, state: SupportApiUiState, legal
     }
 }
 
+internal fun isDevelopmentPlaceholderContent(content: String?): Boolean = content?.let {
+    "개발용 목데이터입니다." in it || "실제 약관이 아닙니다." in it
+} == true
+
 @Composable
 internal fun MemberInquiryPendingContent(onBack: () -> Unit, onWriteGuestInquiry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(EumSpacing.x20), verticalArrangement = Arrangement.spacedBy(EumSpacing.x16)) {
         Button(onClick = onBack) { Text("뒤로") }
         Text("회원 문의 내역", style = MaterialTheme.typography.headlineMedium)
-        Text("회원 문의 조회는 로그인 토큰 연결 후 이용할 수 있습니다. 비회원 문의 접수는 지금 이용할 수 있습니다.")
+        Text("회원 문의 조회 API는 서버 계약을 기다리고 있습니다. 비회원 문의 접수는 지금 이용할 수 있습니다.")
         Button(onClick = onWriteGuestInquiry) { Text("1:1 문의하기") }
     }
 }

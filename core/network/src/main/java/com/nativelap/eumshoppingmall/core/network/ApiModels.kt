@@ -30,129 +30,129 @@ data class ApiAppConfig(
 @Serializable
 data class ApiPage<T>(
     @SerialName("content") val content: List<T>? = null,
-    @SerialName("page") val page: Int? = null,
-    @SerialName("size") val size: Int? = null,
-    @SerialName("totalElements") val totalElements: Long? = null,
-    @SerialName("totalPages") val totalPages: Int? = null,
+    @SerialName("page") val page: Int,
+    @SerialName("size") val size: Int,
+    @SerialName("totalElements") val totalElements: Long,
+    @SerialName("totalPages") val totalPages: Int,
 )
 
 @Serializable
 data class ApiInquiryRequest(
-    val inquiryType: String,
-    val title: String,
-    val content: String,
-    val contactPhone: String? = null,
-    val contactEmail: String? = null,
-    val privacyAgreed: Boolean,
+    @SerialName("inquiryType") val inquiryType: String,
+    @SerialName("title") val title: String,
+    @SerialName("content") val content: String,
+    @SerialName("contactPhone") val contactPhone: String? = null,
+    @SerialName("contactEmail") val contactEmail: String? = null,
+    @SerialName("privacyAgreed") val privacyAgreed: Boolean,
 )
 
 @Serializable
 data class ApiInquiry(
-    val id: Long,
-    val inquiryType: String,
-    val title: String,
-    val content: String,
-    val status: String,
-    val answer: String? = null,
-    val createdAt: String,
+    @SerialName("id") val id: Long,
+    @SerialName("inquiryType") val inquiryType: String,
+    @SerialName("title") val title: String,
+    @SerialName("content") val content: String,
+    @SerialName("status") val status: String,
+    @SerialName("answer") val answer: String? = null,
+    @SerialName("createdAt") val createdAt: String,
 )
 
 @Serializable
 data class ApiNotice(
-    val id: Long,
-    val title: String,
-    val content: String? = null,
-    val createdAt: String? = null,
-    val publishedAt: String? = null,
-    val pinned: Boolean = false,
+    @SerialName("id") val id: Long,
+    @SerialName("title") val title: String,
+    @SerialName("content") val content: String? = null,
+    @SerialName("createdAt") val createdAt: String? = null,
+    @SerialName("publishedAt") val publishedAt: String? = null,
+    @SerialName("pinned") val pinned: Boolean = false,
 )
 
 @Serializable
 data class ApiFaq(
-    val id: Long,
-    val category: String? = null,
-    val question: String,
-    val answer: String,
+    @SerialName("id") val id: Long,
+    @SerialName("category") val category: String? = null,
+    @SerialName("question") val question: String,
+    @SerialName("answer") val answer: String,
 )
 
 @Serializable
 data class ApiLegalDocument(
-    val type: String,
-    val title: String? = null,
-    val body: String? = null,
-    val version: String? = null,
-    val effectiveAt: String? = null,
+    @SerialName("type") val type: String,
+    @SerialName("title") val title: String? = null,
+    @SerialName("body") val body: String? = null,
+    @SerialName("version") val version: String? = null,
+    @SerialName("effectiveAt") val effectiveAt: String? = null,
 )
 
 @Serializable
-data class ApiLegalDocumentVersion(val version: String, val title: String, val effectiveAt: String, val current: Boolean)
+data class ApiLegalDocumentVersion(@SerialName("version") val version: String, @SerialName("title") val title: String, @SerialName("effectiveAt") val effectiveAt: String, @SerialName("current") val current: Boolean)
 
 @Serializable
 data class ApiCompany(
-    val companyName: String? = null,
-    val representative: String? = null,
-    val businessRegistrationNumber: String? = null,
-    val mailOrderSalesNumber: String? = null,
-    val address: String? = null,
-    val customerCenterPhone: String? = null,
-    val customerCenterHours: String? = null,
-    val quoteEmail: String? = null,
-    val privacyOfficer: String? = null,
-    val customerCenterTel: String? = null,
-    val email: String? = null,
+    @SerialName("companyName") val companyName: String? = null,
+    @SerialName("representative") val representative: String? = null,
+    @SerialName("businessRegistrationNumber") val businessRegistrationNumber: String? = null,
+    @SerialName("mailOrderSalesNumber") val mailOrderSalesNumber: String? = null,
+    @SerialName("address") val address: String? = null,
+    @SerialName("customerCenterPhone") val customerCenterPhone: String? = null,
+    @SerialName("customerCenterHours") val customerCenterHours: String? = null,
+    @SerialName("quoteEmail") val quoteEmail: String? = null,
+    @SerialName("privacyOfficer") val privacyOfficer: String? = null,
+    @SerialName("customerCenterTel") val customerCenterTel: String? = null,
+    @SerialName("email") val email: String? = null,
 )
 
 @Serializable
 data class ApiFixedContent(
-    val code: String,
-    val title: String? = null,
-    val body: String? = null,
-    val updatedAt: String? = null,
+    @SerialName("code") val code: String,
+    @SerialName("title") val title: String? = null,
+    @SerialName("body") val body: String? = null,
+    @SerialName("updatedAt") val updatedAt: String? = null,
 )
 
 @Serializable
 data class ApiDiscountPolicy(
-    val business: ApiBusinessDiscount? = null,
-    val firstPurchase: ApiFirstPurchaseDiscount? = null,
-    val coupon: ApiCouponPolicy? = null,
+    @SerialName("business") val business: ApiBusinessDiscount? = null,
+    @SerialName("firstPurchase") val firstPurchase: ApiFirstPurchaseDiscount? = null,
+    @SerialName("coupon") val coupon: ApiCouponPolicy? = null,
 )
 
 @Serializable
 data class ApiShippingPolicy(
-    val shippingFee: Long? = null,
-    val freeShippingThreshold: Long? = null,
-    val remoteAreaFeeEnabled: Boolean = false,
-    val jejuExtraFee: Long = 0,
-    val islandExtraFee: Long = 0,
-    val islandZipRanges: String = "",
-    val returnShippingFee: Long = 0,
-    val exchangeShippingFee: Long = 0,
-    val combineReturnShipping: Boolean = false,
+    @SerialName("shippingFee") val shippingFee: Long? = null,
+    @SerialName("freeShippingThreshold") val freeShippingThreshold: Long? = null,
+    @SerialName("remoteAreaFeeEnabled") val remoteAreaFeeEnabled: Boolean = false,
+    @SerialName("jejuExtraFee") val jejuExtraFee: Long = 0,
+    @SerialName("islandExtraFee") val islandExtraFee: Long = 0,
+    @SerialName("islandZipRanges") val islandZipRanges: String = "",
+    @SerialName("returnShippingFee") val returnShippingFee: Long = 0,
+    @SerialName("exchangeShippingFee") val exchangeShippingFee: Long = 0,
+    @SerialName("combineReturnShipping") val combineReturnShipping: Boolean = false,
 )
 
 @Serializable
 data class ApiBusinessDiscount(
-    val enabled: Boolean = false,
-    val rate: Int = 0,
-    val scope: String = "ALL",
-    val categoryIds: List<Long> = emptyList(),
-    val couponStacking: Boolean = false,
+    @SerialName("enabled") val enabled: Boolean = false,
+    @SerialName("rate") val rate: Int = 0,
+    @SerialName("scope") val scope: String = "ALL",
+    @SerialName("categoryIds") val categoryIds: List<Long> = emptyList(),
+    @SerialName("couponStacking") val couponStacking: Boolean = false,
 )
 
 @Serializable
 data class ApiFirstPurchaseDiscount(
-    val enabled: Boolean = false,
-    val benefitType: String = "RATE",
-    val benefitValue: Long = 0,
-    val maxDiscountAmount: Long? = null,
-    val minimumOrderAmount: Long = 0,
-    val couponStacking: Boolean = false,
+    @SerialName("enabled") val enabled: Boolean = false,
+    @SerialName("benefitType") val benefitType: String = "RATE",
+    @SerialName("benefitValue") val benefitValue: Long = 0,
+    @SerialName("maxDiscountAmount") val maxDiscountAmount: Long? = null,
+    @SerialName("minimumOrderAmount") val minimumOrderAmount: Long = 0,
+    @SerialName("couponStacking") val couponStacking: Boolean = false,
 )
 
 @Serializable
 data class ApiCouponPolicy(
-    val allowProductAndOrderCoupon: Boolean = false,
-    val allowCouponWithPoints: Boolean = false,
-    val restoreOnCancel: Boolean = false,
-    val restoreOnFullReturn: Boolean = false,
+    @SerialName("allowProductAndOrderCoupon") val allowProductAndOrderCoupon: Boolean = false,
+    @SerialName("allowCouponWithPoints") val allowCouponWithPoints: Boolean = false,
+    @SerialName("restoreOnCancel") val restoreOnCancel: Boolean = false,
+    @SerialName("restoreOnFullReturn") val restoreOnFullReturn: Boolean = false,
 )

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.nativelap.eumshoppingmall.feature.events.R
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditIconInfoCard
 import com.nativelap.eumshoppingmall.ui.audit.components.UiAuditScreenScaffold
+import com.nativelap.eumshoppingmall.ui.preview.ResponsiveUiPreview
 import com.nativelap.eumshoppingmall.ui.theme.EumShoppingMallTheme
 import com.nativelap.eumshoppingmall.ui.theme.EumSpacing
 import com.nativelap.eumshoppingmall.ui.theme.eumColors
@@ -26,9 +27,10 @@ private val EventDetailCardMinHeight = 80.dp
 data class EventDetailUiModel(
     val title: String,
     val period: String,
-    val benefit: String,
-    val participation: String,
-    val notice: String,
+    val description: String = "",
+    val benefit: String = "",
+    val participation: String = "",
+    val notice: String = "",
 )
 
 sealed interface EventDetailScreenEvent {
@@ -61,47 +63,24 @@ fun EventDetailScreen(
                 color = MaterialTheme.eumColors.textTertiary,
             )
             UiAuditIconInfoCard(
-                iconRes = R.drawable.ic_gift,
-                title = stringResource(R.string.ui_audit_event_benefit_title),
-                description = when (discountState) {
-                    EventDiscountUiState.Loading -> "혜택 정보를 불러오는 중…"
-                    EventDiscountUiState.Empty -> "등록된 할인 혜택이 없습니다."
-                    is EventDiscountUiState.Data -> discountState.benefit
-                    EventDiscountUiState.Error -> "혜택 정보를 불러오지 못했습니다."
-                },
+                iconRes = R.drawable.ic_info,
+                title = stringResource(R.string.ui_audit_event_description_title),
+                description = uiModel.description,
                 modifier = Modifier.padding(top = EumSpacing.x24 + EumSpacing.x4),
                 minHeight = EventDetailCardMinHeight,
             )
             UiAuditIconInfoCard(
-                iconRes = R.drawable.ic_circle_check,
-                title = stringResource(R.string.ui_audit_event_how_title),
-                description = uiModel.participation,
-                minHeight = EventDetailCardMinHeight,
-            )
-            UiAuditIconInfoCard(
-                iconRes = R.drawable.ic_info,
-                title = stringResource(R.string.ui_audit_event_notice_title),
-                description = uiModel.notice,
+                iconRes = R.drawable.ic_gift,
+                title = "할인 정책",
+                description = when (discountState) {
+                    EventDiscountUiState.Loading -> "할인 정보를 불러오는 중입니다."
+                    EventDiscountUiState.Empty -> "등록된 할인 혜택이 없습니다."
+                    is EventDiscountUiState.Data -> discountState.benefit
+                    EventDiscountUiState.Error -> "할인 정보를 불러오지 못했습니다."
+                },
+                modifier = Modifier.padding(top = EumSpacing.x16),
                 minHeight = EventDetailCardMinHeight,
             )
         }
-    }
-}
-
-@Preview(showBackground = true, widthDp = 390, heightDp = 844)
-@Composable
-private fun EventDetailScreenPreview() {
-    EumShoppingMallTheme {
-        EventDetailScreen(
-            uiModel = EventDetailUiModel(
-                title = stringResource(R.string.ui_audit_event_detail_title),
-                period = stringResource(R.string.ui_audit_event_period),
-                benefit = stringResource(R.string.ui_audit_event_benefit),
-                participation = stringResource(R.string.ui_audit_event_how),
-                notice = stringResource(R.string.ui_audit_event_notice),
-            ),
-            discountState = EventDiscountUiState.Data(stringResource(R.string.ui_audit_event_benefit)),
-            onEvent = {},
-        )
     }
 }

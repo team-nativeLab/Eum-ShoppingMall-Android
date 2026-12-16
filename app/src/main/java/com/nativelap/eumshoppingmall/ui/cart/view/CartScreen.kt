@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicySnapshot
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemType
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartScreenEvent
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartUiModel
@@ -56,6 +57,7 @@ fun CartScreen(
     cartItemCount: Int = 0,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     quantityLockedItemIds: Set<String> = emptySet(),
+    shippingPolicySnapshot: ShippingPolicySnapshot = ShippingPolicySnapshot(),
 ) {
     val orderableItems = uiModel.items.orderableItems()
     val selectableItems = uiModel.items.selectableItems()
@@ -213,6 +215,8 @@ fun CartScreen(
                         CartOrderSummaryCard(
                             uiModel = uiModel,
                             modifier = Modifier.padding(horizontal = EumSpacing.x20, vertical = EumSpacing.x12),
+                            shippingPolicySnapshot = shippingPolicySnapshot,
+                            onShippingPolicyRetry = { onEvent(CartScreenEvent.ShippingPolicyRetryClicked) },
                         )
                     }
                 }

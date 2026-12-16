@@ -12,6 +12,13 @@ fun eventPeriodStatus(startDate: LocalDate, endDate: LocalDate, today: LocalDate
     else -> EventPeriodStatus.Ongoing
 }
 
+fun String.toPeriodStatus(): EventPeriodStatus? = when (this) {
+    "UPCOMING" -> EventPeriodStatus.Upcoming
+    "ONGOING" -> EventPeriodStatus.Ongoing
+    "ENDED" -> EventPeriodStatus.Ended
+    else -> null
+}
+
 /** 이벤트 목록 탭. 전체 탭은 모든 상태를 보여 준다. */
 enum class EventListTab(private val periodStatus: EventPeriodStatus?) {
     All(null),
@@ -23,7 +30,11 @@ enum class EventListTab(private val periodStatus: EventPeriodStatus?) {
     fun matches(status: EventPeriodStatus): Boolean = periodStatus == null || periodStatus == status
 }
 
-fun List<EventUiModel>.filterFor(tab: EventListTab, today: LocalDate): List<EventUiModel> = filter { event -> tab.matches(eventPeriodStatus(event.startDate, event.endDate, today)) }
+fun List<EventUiModel>.filterFor(tab: EventListTab, today: LocalDate): List<EventUiModel> = filter { event ->
+    val status = event.status?.toPeriodStatus()
+        ?: event.startDate?.let { start -> event.endDate?.let { end -> eventPeriodStatus(start, end, today) } }
+    status == null || tab.matches(status)
+}
 
 private val EventPeriodDateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy.MM.dd")
 

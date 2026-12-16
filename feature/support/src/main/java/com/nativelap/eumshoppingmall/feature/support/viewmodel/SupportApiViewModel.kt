@@ -74,6 +74,8 @@ class SupportApiViewModel(
     private val getVersions: GetLegalDocumentVersionsUseCase,
     private val getCompany: GetCompanyUseCase,
     private val getContent: GetFixedContentUseCase,
+    private val submitGuestInquiryAction: suspend (String, String, String, String?, String?, Boolean) -> InquiryReceipt =
+        { type, title, content, phone, email, agreed -> submitInquiry(type, title, content, phone, email, agreed) },
 ) : ViewModel() {
     private val mutableUiState = MutableStateFlow(SupportApiUiState())
     val uiState = mutableUiState.asStateFlow()
@@ -160,18 +162,29 @@ class SupportApiViewModel(
     }
 
     fun submitGuestInquiry(type: String, title: String, content: String, phone: String?, email: String?, privacyAgreed: Boolean) {
-        val verifiedPrivacyBody = (mutableUiState.value.privacyConsentPolicy as? PrivacyConsentPolicyState.Available)?.body
-        if (verifiedPrivacyBody.isNullOrBlank() || !privacyAgreed) return
-        if (mutableUiState.value.inquirySubmission == InquirySubmitState.Submitting || mutableUiState.value.inquirySubmission is InquirySubmitState.Accepted) return
+        val currentState = mutableUiState.value
+        if (!isGuestInquirySubmissionAllowed(
+                type,
+                title,
+                content,
+                phone,
+                email,
+                privacyAgreed,
+                currentState.privacyConsentPolicy,
+                currentState.inquirySubmission,
+            )
+        ) {
+            return
+        }
         mutableUiState.update { it.copy(inquirySubmission = InquirySubmitState.Submitting) }
         viewModelScope.launch {
             val result = try {
-                val currentPrivacyBody = (mutableUiState.value.privacyConsentPolicy as? PrivacyConsentPolicyState.Available)?.body
-                if (currentPrivacyBody.isNullOrBlank() || !privacyAgreed) {
+                val currentPolicy = mutableUiState.value.privacyConsentPolicy
+                if (!hasValidGuestInquiryFields(type, title, content, phone, email, privacyAgreed, currentPolicy)) {
                     mutableUiState.update { it.copy(inquirySubmission = InquirySubmitState.Error("개인정보처리방침 확인과 동의가 필요합니다.")) }
                     return@launch
                 }
-                InquirySubmitState.Accepted(submitInquiry(type, title, content, phone, email, agreed = privacyAgreed))
+                InquirySubmitState.Accepted(submitGuestInquiryAction(type, title, content, phone, email, privacyAgreed))
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: SupportContentFailure) {
@@ -204,6 +217,30 @@ class SupportApiViewModel(
         LoadState.Error("문서를 불러오지 못했습니다.")
     }
 }
+
+internal fun isGuestInquirySubmissionAllowed(
+    type: String,
+    title: String,
+    content: String,
+    phone: String?,
+    email: String?,
+    privacyAgreed: Boolean,
+    policy: PrivacyConsentPolicyState,
+    submitState: InquirySubmitState,
+): Boolean = hasValidGuestInquiryFields(type, title, content, phone, email, privacyAgreed, policy) &&
+    submitState != InquirySubmitState.Submitting && submitState !is InquirySubmitState.Accepted
+
+private fun hasValidGuestInquiryFields(
+    type: String,
+    title: String,
+    content: String,
+    phone: String?,
+    email: String?,
+    privacyAgreed: Boolean,
+    policy: PrivacyConsentPolicyState,
+): Boolean = type.isNotBlank() && title.isNotBlank() && content.isNotBlank() &&
+    (!phone.isNullOrBlank() || !email.isNullOrBlank()) && privacyAgreed &&
+    (policy as? PrivacyConsentPolicyState.Available)?.body?.isNotBlank() == true
 
 val supportFeatureModule = module {
     factory { GetFaqsUseCase(get()) }

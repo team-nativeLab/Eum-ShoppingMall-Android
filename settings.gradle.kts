@@ -19,8 +19,24 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven { url = uri("https://devrepo.kakao.com/nexus/content/groups/public/") }
     }
 }
 
 rootProject.name = "EumShoppingMall"
-include(":app", ":core:network", ":core:model", ":core:domain", ":core:data", ":core:session", ":core:designsystem", ":feature:startup", ":feature:support", ":feature:events")
+include(
+    ":app",
+    ":core:network",
+    ":core:model",
+    ":core:domain",
+    ":core:data",
+    ":core:session",
+    ":core:ui",
+    ":core:designsystem",
+    ":feature:startup",
+    ":feature:account",
+    ":feature:home",
+    ":feature:catalog",
+    ":feature:events",
+    ":feature:support",
+)

@@ -16,4 +16,5 @@ sealed interface CartScreenEvent {
     data object CheckoutClicked : CartScreenEvent
     data object LoginClicked : CartScreenEvent
     data object BrowseProductsClicked : CartScreenEvent
+    data object ShippingPolicyRetryClicked : CartScreenEvent
 }

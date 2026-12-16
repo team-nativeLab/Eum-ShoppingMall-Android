@@ -24,8 +24,10 @@ fun networkModule(
     }
     single<ApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(ApiService::class.java) }
     single<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)) {
-        AuthenticatedRetrofitFactory(baseUrl, get(), connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis)
+        AuthenticatedRetrofitFactory(baseUrl, get(), connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis, get())
     }
+    single<AccountApiService> { get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)).create(get()).create(AccountApiService::class.java) }
+    single<AppAuthApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(AppAuthApiService::class.java) }
     single { ApiErrorParser(get()) }
     single { ApiExecutor(get()) }
 }

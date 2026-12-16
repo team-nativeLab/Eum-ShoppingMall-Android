@@ -22,12 +22,13 @@ fun gateDestination(
 
 /** 로그인이 있어야 열 수 있는 목적지인지 판별한다. 보호 화면이 늘면 여기에 더한다. */
 fun requiresLogin(target: EumDestination): Boolean = when (target) {
-    // 개인 데이터·결제·주문·클레임·문의·리뷰 작성은 로그인이 필요하다. else가 없어 새 목적지는 여기 분류가 컴파일 때 강제된다.
+    // 개인 데이터·결제·주문·클레임·회원 문의·리뷰 작성은 로그인이 필요하다. 새 목적지는 분류가 컴파일 때 강제된다.
     EumDestination.OrderComplete,
     EumDestination.OrderHistory,
     EumDestination.Favorites,
     EumDestination.Coupons,
     EumDestination.Points,
+    is EumDestination.Account,
     EumDestination.InquiryHistory,
     EumDestination.ClaimHub,
     EumDestination.ClaimOrderSelection,
@@ -54,6 +55,7 @@ fun requiresLogin(target: EumDestination): Boolean = when (target) {
     EumDestination.MyPage,
     EumDestination.Drawer,
     EumDestination.Notifications,
+    is EumDestination.InquiryWrite,
     EumDestination.AccountSettings,
     EumDestination.RecentProducts,
     EumDestination.CustomerSupport,
@@ -64,7 +66,6 @@ fun requiresLogin(target: EumDestination): Boolean = when (target) {
     EumDestination.UsageGuide,
     EumDestination.Signup,
     EumDestination.AddressSearch,
-    is EumDestination.InquiryWrite,
     is EumDestination.ProductList,
     is EumDestination.SearchResults,
     is EumDestination.ProductDetail,

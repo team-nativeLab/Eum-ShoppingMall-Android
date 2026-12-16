@@ -52,7 +52,11 @@ object ShippingPolicyDefaults {
         }
     }
 
+    fun markLoading() {
+        mutableSnapshot.value = mutableSnapshot.value.copy(loadStatus = ShippingPolicyLoadStatus.Loading)
+    }
+
     fun markError() {
-        mutableSnapshot.value = ShippingPolicySnapshot(loadStatus = ShippingPolicyLoadStatus.Error)
+        mutableSnapshot.value = mutableSnapshot.value.copy(loadStatus = ShippingPolicyLoadStatus.Error)
     }
 }

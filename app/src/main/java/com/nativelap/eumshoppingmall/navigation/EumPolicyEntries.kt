@@ -22,6 +22,7 @@ internal fun EntryProviderScope<NavKey>.addPolicyEntries(context: EumEntryContex
         PublicContentRoute(title = "개인정보처리방침", legalType = "privacy", onBack = { navigator.goBack() })
     }
     entry<EumDestination.UsageGuide> {
+        // The backend uses the documented legal-document type `guide`; do not substitute local policy copy.
         PublicContentRoute(title = "이용안내", legalType = "guide", onBack = { navigator.goBack() })
     }
     // 알림(A-32)과 설정(A-35)은 사이드바에서만 들어온다. 둘 다 서버 데이터·저장 경로가 없어 준비 중 상태로 연다.

@@ -21,6 +21,7 @@ import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemUiModel
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartPriceLabels
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartScreenEvent
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartUiModel
+import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartViewModel
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.FallbackQuantitySaver
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.canChangeOption
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.cartAmountLabel
@@ -39,6 +40,7 @@ import com.nativelap.eumshoppingmall.ui.catalog.shippingPolicyStatusLabel
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 
 /**
  * 장바구니 화면. 저장된 줄([savedLines])이 있으면 그것을 보여 준다.
@@ -71,6 +73,7 @@ fun CartRoute(
     onEditOutcomeCleared: (serial: Long) -> Unit = {},
 ) {
     val shippingPolicySnapshot by ShippingPolicyDefaults.state.collectAsStateWithLifecycle()
+    val cartViewModel: CartViewModel = koinViewModel()
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val priceLabels = CartPriceLabels(
@@ -227,6 +230,7 @@ fun CartRoute(
         cartItemCount = cartItemCount,
         snackbarHostState = snackbarHostState,
         quantityLockedItemIds = quantityLockIds,
+        shippingPolicySnapshot = shippingPolicySnapshot,
         onEvent = { event ->
             when (event) {
                 CartScreenEvent.MenuClicked -> onMenuClick()
@@ -259,6 +263,10 @@ fun CartRoute(
                 }
 
                 CartScreenEvent.BrowseProductsClicked -> onBrowseProductsClick()
+
+                CartScreenEvent.ShippingPolicyRetryClicked -> {
+                    cartViewModel.retryShippingPolicy()
+                }
 
                 CartScreenEvent.CheckoutClicked -> {
                     // 주문 대상은 화면에서 선택된 주문 가능한 줄이다. 선택이 없으면 이동하지 않는다.
