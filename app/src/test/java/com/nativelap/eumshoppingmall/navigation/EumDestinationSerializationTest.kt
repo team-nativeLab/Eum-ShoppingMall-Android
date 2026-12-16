@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.navigation
 
+import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountPage
 import com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -52,6 +53,7 @@ class EumDestinationSerializationTest {
         EumDestination.RecentProducts,
         EumDestination.Coupons,
         EumDestination.Points,
+        EumDestination.Account(section = AccountPage.PROFILE.name),
         EumDestination.InquiryHistory,
         EumDestination.CustomerSupport,
         EumDestination.EventList,

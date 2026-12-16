@@ -30,10 +30,10 @@ data class ApiAppConfig(
 @Serializable
 data class ApiPage<T>(
     @SerialName("content") val content: List<T>? = null,
-    @SerialName("page") val page: Int? = null,
-    @SerialName("size") val size: Int? = null,
-    @SerialName("totalElements") val totalElements: Long? = null,
-    @SerialName("totalPages") val totalPages: Int? = null,
+    @SerialName("page") val page: Int,
+    @SerialName("size") val size: Int,
+    @SerialName("totalElements") val totalElements: Long,
+    @SerialName("totalPages") val totalPages: Int,
 )
 
 @Serializable

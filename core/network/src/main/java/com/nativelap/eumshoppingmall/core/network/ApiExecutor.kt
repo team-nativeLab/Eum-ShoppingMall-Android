@@ -3,6 +3,7 @@ package com.nativelap.eumshoppingmall.core.network
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import retrofit2.Response
 import java.io.IOException
 
@@ -12,6 +13,16 @@ class ApiExecutor(private val errorParser: ApiErrorParser) {
         val envelope = response.body()
             ?: throw ApiException(ApiError.InvalidResponse(response.code(), "Response body was empty"))
         validateSuccess(response, envelope)
+    }
+
+    suspend fun executeVoid(request: suspend () -> Response<ApiEnvelope<JsonElement>>) {
+        val response = executeResponse(request)
+        val envelope = response.body()
+            ?: throw ApiException(ApiError.InvalidResponse(response.code(), "Response body was empty"))
+        validateSuccess(response, envelope)
+        if (envelope.data != null && envelope.data != JsonNull) {
+            throw ApiException(ApiError.InvalidResponse(response.code(), "Expected an empty response"))
+        }
     }
 
     suspend fun <T : Any> execute(request: suspend () -> Response<ApiEnvelope<T>>): T {

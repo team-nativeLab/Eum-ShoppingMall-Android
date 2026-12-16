@@ -1,5 +1,9 @@
 plugins { alias(libs.plugins.android.library) }
 
+dependencies {
+    implementation(libs.kotlinx.coroutines.core)
+}
+
 android {
     namespace = "com.nativelap.eumshoppingmall.core.session"
     compileSdk = 37

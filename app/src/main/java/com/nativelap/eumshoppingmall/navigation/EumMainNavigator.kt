@@ -114,6 +114,13 @@ class EumMainNavigator(
         state.topLevelIndex = tab.ordinal
     }
 
+    fun clearSessionAndOpenHome() {
+        state.backStacks.values.forEach { backStack ->
+            while (backStack.size > 1) backStack.removeLastOrNull()
+        }
+        state.topLevelIndex = MainNavigationTab.Home.ordinal
+    }
+
     /**
      * 현재 탭에서 한 단계 뒤로 간다.
      *

@@ -28,6 +28,7 @@ fun requiresLogin(target: EumDestination): Boolean = when (target) {
     EumDestination.Favorites,
     EumDestination.Coupons,
     EumDestination.Points,
+    is EumDestination.Account,
     EumDestination.InquiryHistory,
     EumDestination.ClaimHub,
     EumDestination.ClaimOrderSelection,

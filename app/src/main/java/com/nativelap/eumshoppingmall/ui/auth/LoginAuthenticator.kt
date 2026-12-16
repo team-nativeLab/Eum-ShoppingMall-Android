@@ -1,20 +1,15 @@
 package com.nativelap.eumshoppingmall.ui.auth
 
+import com.nativelap.eumshoppingmall.core.domain.AppAuthRepository
+import com.nativelap.eumshoppingmall.core.domain.AuthResult
+import org.koin.mp.KoinPlatform
+
 /** 로그인 인증 호출 결과. 실패 사유는 화면 안내 문구를 고르는 데만 쓴다. */
 enum class LoginAuthResult {
     Success,
     InvalidCredentials,
     CaptchaRequired,
     ServiceUnavailable,
-}
-
-class ApiLoginAuthenticator(private val login: com.nativelap.eumshoppingmall.core.domain.auth.LoginUseCase) : LoginAuthenticator {
-    override suspend fun authenticate(email: String, password: CharArray): LoginAuthResult = when (login(email, password)) {
-        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.Success -> LoginAuthResult.Success
-        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.InvalidCredentials -> LoginAuthResult.InvalidCredentials
-        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.CaptchaRequired -> LoginAuthResult.CaptchaRequired
-        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.Unavailable -> LoginAuthResult.ServiceUnavailable
-    }
 }
 
 /**
@@ -26,3 +21,12 @@ class ApiLoginAuthenticator(private val login: com.nativelap.eumshoppingmall.cor
 interface LoginAuthenticator {
     suspend fun authenticate(email: String, password: CharArray): LoginAuthResult
 }
+
+private class ApiLoginAuthenticator(private val repository: AppAuthRepository) : LoginAuthenticator {
+    override suspend fun authenticate(email: String, password: CharArray): LoginAuthResult = when (repository.login(email, password)) {
+        AuthResult.Authenticated -> LoginAuthResult.Success
+        is AuthResult.SignupRequired -> LoginAuthResult.ServiceUnavailable
+    }
+}
+
+fun createLoginAuthenticator(): LoginAuthenticator = ApiLoginAuthenticator(KoinPlatform.getKoin().get())

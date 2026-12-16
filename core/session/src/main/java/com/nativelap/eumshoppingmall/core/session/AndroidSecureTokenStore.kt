@@ -28,6 +28,13 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
     // Keep the expired value long enough for OkHttp's 401 authenticator to rotate the session.
     override fun accessToken(): String? = current.get()?.accessToken
 
+    override fun hasValidSession(): Boolean = current.get()?.refreshTokenExpiresAtEpochMillis?.let { it > System.currentTimeMillis() } == true
+
+    override suspend fun saveAccessToken(token: String) {
+        val existing = current.get() ?: return
+        saveSession(existing.copy(accessToken = token))
+    }
+
     override fun accessTokenSnapshot(): AccessTokenSnapshot? = synchronized(current) {
         current.get()?.let { AccessTokenSnapshot(it.accessToken, sessionGeneration.get()) }
     }
