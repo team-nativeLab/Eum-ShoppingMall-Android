@@ -136,6 +136,15 @@ class EumMainNavigator(
         }
     }
 
+    /** 로그아웃 시 탭별 화면과 ViewModelStore를 제거해 사용자별 화면 상태를 비운다. */
+    fun resetAfterLogout() {
+        state.backStacks.values.forEach { backStack ->
+            while (backStack.size > 1) {
+                backStack.removeLastOrNull()
+            }
+        }
+    }
+
     /**
      * 로그인 성공 후 호출한다(F4). 맨 위부터 이어진 인증 계열 화면을 모두 pop하고, 그중 가장 아래 Login의 보류 목적지를 push한다.
      *

@@ -1,11 +1,11 @@
 package com.nativelap.eumshoppingmall.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
+import org.koin.core.context.GlobalContext
 
 /**
  * 로그인 여부만 보관하는 세션 홀더.
@@ -14,20 +14,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
  * Boolean 하나라 rememberSaveable로 프로세스 종료 후에도 복원된다.
  */
 @Stable
-class EumLoginSession(
-    private val isLoggedInState: MutableState<Boolean>,
-) {
-    val isLoggedIn: Boolean
-        get() = isLoggedInState.value
+class EumLoginSession(private val sessionActive: Boolean) {
+    val isLoggedIn: Boolean get() = sessionActive
 
     // 인증이 성공한 직후에만 호출한다.
-    fun markLoggedIn() {
-        isLoggedInState.value = true
-    }
+    fun markLoggedIn() = Unit
 }
 
 @Composable
 fun rememberEumLoginSession(): EumLoginSession {
-    val isLoggedInState = rememberSaveable { mutableStateOf(false) }
-    return remember(isLoggedInState) { EumLoginSession(isLoggedInState) }
+    val tokenStore = remember { GlobalContext.get().get<SecureTokenStore>() }
+    val sessionActive = tokenStore.sessionState.collectAsState().value
+    return remember(sessionActive) { EumLoginSession(sessionActive) }
 }

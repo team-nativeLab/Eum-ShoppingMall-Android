@@ -4,7 +4,17 @@ package com.nativelap.eumshoppingmall.ui.auth
 enum class LoginAuthResult {
     Success,
     InvalidCredentials,
+    CaptchaRequired,
     ServiceUnavailable,
+}
+
+class ApiLoginAuthenticator(private val login: com.nativelap.eumshoppingmall.core.domain.auth.LoginUseCase) : LoginAuthenticator {
+    override suspend fun authenticate(email: String, password: CharArray): LoginAuthResult = when (login(email, password)) {
+        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.Success -> LoginAuthResult.Success
+        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.InvalidCredentials -> LoginAuthResult.InvalidCredentials
+        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.CaptchaRequired -> LoginAuthResult.CaptchaRequired
+        com.nativelap.eumshoppingmall.core.domain.auth.LoginResult.Unavailable -> LoginAuthResult.ServiceUnavailable
+    }
 }
 
 /**

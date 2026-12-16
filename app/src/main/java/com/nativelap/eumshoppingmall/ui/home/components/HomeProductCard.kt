@@ -26,6 +26,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.nativelap.eumshoppingmall.R
 import com.nativelap.eumshoppingmall.ui.catalog.QuickCartButton
 import com.nativelap.eumshoppingmall.ui.catalog.canQuickAddToHomeProduct
@@ -87,7 +88,17 @@ fun HomeProductCard(
             contentAlignment = Alignment.Center,
         ) {
             val imageResId = product.imageResId
-            if (imageResId != null) {
+            val imageUrl = product.imageUrl?.takeIf { url -> url.startsWith("https://eum.https.gsmsv.site/") }
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = product.imageDescription ?: product.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(R.drawable.ic_image),
+                    placeholder = painterResource(R.drawable.ic_image),
+                )
+            } else if (imageResId != null) {
                 Image(
                     painterResource(imageResId),
                     product.imageDescription ?: product.name,

@@ -7,6 +7,7 @@ import retrofit2.Retrofit
 
 const val PUBLIC_HTTP_CLIENT = "publicHttpClient"
 const val AUTHENTICATED_RETROFIT_FACTORY = "authenticatedRetrofitFactory"
+const val AUTHENTICATED_API_SERVICE = "authenticatedApiService"
 
 fun networkModule(
     baseUrl: String,
@@ -25,6 +26,12 @@ fun networkModule(
     single<ApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(ApiService::class.java) }
     single<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)) {
         AuthenticatedRetrofitFactory(baseUrl, get(), connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis)
+    }
+    single<ApiService>(named(AUTHENTICATED_API_SERVICE)) {
+        val store = get<com.nativelap.eumshoppingmall.core.session.SecureTokenStore>()
+        val refreshAuthenticator = TokenRefreshAuthenticator(store, get<ApiService>(), get())
+        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)).create(store, refreshAuthenticator)
+            .create(ApiService::class.java)
     }
     single { ApiErrorParser(get()) }
     single { ApiExecutor(get()) }

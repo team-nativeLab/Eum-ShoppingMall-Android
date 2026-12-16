@@ -43,6 +43,7 @@ fun requiresLogin(target: EumDestination): Boolean = when (target) {
     is EumDestination.ClaimWithdrawal,
     is EumDestination.ClaimRejection,
     is EumDestination.ReviewWrite,
+    is EumDestination.ReviewEdit,
     is EumDestination.ProductInquiryWrite,
     is EumDestination.ProductInquiryComplete,
     is EumDestination.InquiryDetail,

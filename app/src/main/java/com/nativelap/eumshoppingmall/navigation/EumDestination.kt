@@ -179,6 +179,9 @@ sealed interface EumDestination : NavKey {
     @Serializable
     data class ReviewWrite(val productId: String) : EumDestination
 
+    @Serializable
+    data class ReviewEdit(val productId: String, val reviewId: String) : EumDestination
+
     /** A-44 상품 문의 작성. */
     @Serializable
     data class ProductInquiryWrite(val productId: String) : EumDestination

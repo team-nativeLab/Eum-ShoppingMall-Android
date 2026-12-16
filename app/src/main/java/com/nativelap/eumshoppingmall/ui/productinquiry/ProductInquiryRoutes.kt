@@ -3,8 +3,14 @@ package com.nativelap.eumshoppingmall.ui.productinquiry
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.nativelap.eumshoppingmall.core.domain.reviews.CreateProductQuestionUseCase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.koin.core.context.GlobalContext
 
 /**
  * 상품 문의 작성(A-44). 서버 연동 전이라 제출은 저장하지 않고 준비 중 안내([onUnavailableAction])만 보여 주며 화면을 닫지 않는다.
@@ -12,12 +18,17 @@ import androidx.compose.runtime.setValue
  */
 @Composable
 fun ProductInquiryRoute(
+    productId: Long?,
     onBackClick: () -> Unit,
+    onSubmitted: () -> Unit,
     onUnavailableAction: () -> Unit,
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var content by rememberSaveable { mutableStateOf("") }
     var isPrivate by rememberSaveable { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val createQuestion = remember { GlobalContext.get().get<CreateProductQuestionUseCase>() }
     ProductInquiryScreen(
         title = title,
         content = content,
@@ -26,25 +37,49 @@ fun ProductInquiryRoute(
             when (event) {
                 ProductInquiryScreenEvent.BackClicked -> onBackClick()
 
-                is ProductInquiryScreenEvent.TitleChanged -> title = event.title
+                is ProductInquiryScreenEvent.TitleChanged -> title = event.title.take(MAX_QUESTION_TITLE_LENGTH)
 
-                is ProductInquiryScreenEvent.ContentChanged -> content = event.content
+                is ProductInquiryScreenEvent.ContentChanged -> content = event.content.take(MAX_QUESTION_CONTENT_LENGTH)
 
                 is ProductInquiryScreenEvent.PrivateModeChanged -> isPrivate = event.isPrivate
 
-                ProductInquiryScreenEvent.SubmitClicked -> when (resolveProductInquirySubmit()) {
-                    ProductInquirySubmitOutcome.UnavailableNotice -> onUnavailableAction()
+                ProductInquiryScreenEvent.SubmitClicked -> {
+                    val validProductId = productId?.takeIf {
+                        resolveProductInquirySubmit(it, title, content) == ProductInquirySubmitOutcome.Ready
+                    }
+                    if (validProductId == null) {
+                        onUnavailableAction()
+                    } else if (!isSubmitting && title.isNotBlank() && content.isNotBlank() && title.length <= 100 && content.length <= 2000) {
+                        isSubmitting = true
+                        scope.launch {
+                            try {
+                                createQuestion(validProductId, title.trim(), content.trim(), isPrivate)
+                                onSubmitted()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (exception: Exception) {
+                                onUnavailableAction()
+                            } finally {
+                                isSubmitting = false
+                            }
+                        }
+                    }
                 }
             }
         },
     )
 }
 
-/** 제출의 결과. 서버 연동 전이라 저장 없이 준비 중 안내만 낸다. 완료 화면으로 이동하지 않는다. */
-enum class ProductInquirySubmitOutcome { UnavailableNotice, }
+enum class ProductInquirySubmitOutcome { InvalidInput, Ready }
 
-/** 제출 동작을 정한다. 저장하지 않으므로 어떤 입력이든 준비 중 안내로 끝난다. */
-fun resolveProductInquirySubmit(): ProductInquirySubmitOutcome = ProductInquirySubmitOutcome.UnavailableNotice
+fun resolveProductInquirySubmit(productId: Long?, title: String, content: String): ProductInquirySubmitOutcome = if (productId != null && title.isNotBlank() && title.length <= MAX_QUESTION_TITLE_LENGTH && content.isNotBlank() && content.length <= MAX_QUESTION_CONTENT_LENGTH) {
+    ProductInquirySubmitOutcome.Ready
+} else {
+    ProductInquirySubmitOutcome.InvalidInput
+}
+
+private const val MAX_QUESTION_TITLE_LENGTH = 100
+private const val MAX_QUESTION_CONTENT_LENGTH = 2000
 
 /** 상품 문의 완료(A-45). */
 @Composable

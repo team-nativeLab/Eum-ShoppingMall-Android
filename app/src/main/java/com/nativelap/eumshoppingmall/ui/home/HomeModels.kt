@@ -14,11 +14,16 @@ data class HomeProductUiModel(
     val originalPriceLabel: String? = null,
     val discountRateLabel: String? = null,
     @param:DrawableRes val imageResId: Int? = null,
+    val imageUrl: String? = null,
     val imageDescription: String? = null,
     val isSoldOut: Boolean = false,
     val isPurchaseUnavailable: Boolean = false,
     // 가격 미표시 상품(금액을 보여 주지 않고 1:1 문의로 연결). 가격 문구를 "금액 미표시"로 고르는 기준이다.
     val isPriceUndisclosed: Boolean = false,
+    val serverStatus: String? = null,
+    val serverCategoryId: Long? = null,
+    val optionRequired: Boolean? = null,
+    val defaultSkuId: Long? = null,
     // 베스트 섹션의 표시 순서 순위(withSectionRanks로만 채운다). 상품 속성이 아니므로 다른 섹션에는 붙지 않는다.
     val bestRank: Int? = null,
     val specLabel: String? = null,

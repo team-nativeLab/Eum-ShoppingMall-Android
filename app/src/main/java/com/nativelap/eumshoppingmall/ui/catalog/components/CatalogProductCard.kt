@@ -29,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.nativelap.eumshoppingmall.R
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceSlot
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel
@@ -96,7 +97,17 @@ fun CatalogProductCard(
             contentAlignment = Alignment.Center,
         ) {
             val imageResId = product.imageResId
-            if (imageResId == null) {
+            val imageUrl = product.imageUrl?.takeIf { url -> url.startsWith("https://eum.https.gsmsv.site/") }
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = product.imageDescription ?: product.name,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    error = painterResource(R.drawable.ic_image),
+                    placeholder = painterResource(R.drawable.ic_image),
+                )
+            } else if (imageResId == null) {
                 Icon(
                     painterResource(R.drawable.ic_image),
                     contentDescription = stringResource(R.string.catalog_product_image_placeholder),
@@ -205,18 +216,30 @@ fun CatalogProductRow(
             modifier = Modifier.size(96.dp).clip(RoundedCornerShape(EumRadius.x4)).background(MaterialTheme.eumColors.surface),
             contentAlignment = Alignment.Center,
         ) {
-            product.imageResId?.let { imageResId ->
-                Image(
-                    painterResource(imageResId),
-                    product.imageDescription ?: product.name,
-                    Modifier.fillMaxSize(),
+            val imageUrl = product.imageUrl?.takeIf { url -> url.startsWith("https://eum.https.gsmsv.site/") }
+            if (imageUrl != null) {
+                AsyncImage(
+                    model = imageUrl,
+                    contentDescription = product.imageDescription ?: product.name,
+                    modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
+                    error = painterResource(R.drawable.ic_image),
+                    placeholder = painterResource(R.drawable.ic_image),
                 )
-            } ?: Icon(
-                painterResource(R.drawable.ic_image),
-                contentDescription = stringResource(R.string.catalog_product_image_placeholder),
-                tint = MaterialTheme.eumColors.placeholderGlyph,
-            )
+            } else {
+                product.imageResId?.let { imageResId ->
+                    Image(
+                        painterResource(imageResId),
+                        product.imageDescription ?: product.name,
+                        Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                } ?: Icon(
+                    painterResource(R.drawable.ic_image),
+                    contentDescription = stringResource(R.string.catalog_product_image_placeholder),
+                    tint = MaterialTheme.eumColors.placeholderGlyph,
+                )
+            }
             if (product.isSoldOut) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.eumColors.inverse.copy(alpha = 0.6f)))
                 Text(
