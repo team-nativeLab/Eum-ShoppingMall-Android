@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeout
 class AuthRepositoryImpl(
     private val remote: AuthRemoteDataSource,
     private val sessionCoordinator: TokenRefreshCoordinator,
+    private val logoutRevokeTimeoutMillis: Long = LOGOUT_REVOKE_TIMEOUT_MILLIS,
 ) : AuthRepository {
     override suspend fun login(email: String, password: String) {
         val tokens = remote.login(ApiLoginRequest(email, password))
@@ -90,8 +91,12 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun logout() = withContext(NonCancellable) {
-        withTimeout(LOGOUT_REVOKE_TIMEOUT_MILLIS) {
-            sessionCoordinator.logout { refreshToken -> remote.logout(ApiRefreshRequest(refreshToken)) }
+        sessionCoordinator.logoutWithAccess { accessToken, refreshToken ->
+            if (accessToken != null) {
+                withTimeout(logoutRevokeTimeoutMillis) {
+                    remote.logout(ApiRefreshRequest(refreshToken), accessToken)
+                }
+            }
         }
     }
 

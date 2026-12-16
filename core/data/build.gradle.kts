@@ -14,6 +14,8 @@ dependencies {
     implementation(project(":core:session"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.koin.core)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
     testImplementation(libs.koin.test)
     testImplementation(libs.kotlinx.coroutines.core)

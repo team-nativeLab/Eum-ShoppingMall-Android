@@ -154,11 +154,25 @@ private class FakeAuthenticatorTokenStore(
     private var access: String?,
     private var refresh: String?,
 ) : SecureTokenStore {
-    private val sessionState = MutableStateFlow(access != null)
-    override val hasSession: StateFlow<Boolean> = sessionState
+    private val mutableSessionState = MutableStateFlow(access != null)
+    override val hasSession: StateFlow<Boolean> = mutableSessionState
 
     override fun publishSessionState(isActive: Boolean) {
-        sessionState.value = isActive
+        mutableSessionState.value = isActive
+    }
+
+    override fun hasValidSession(): Boolean = refresh != null
+
+    override suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: SessionTokens): Boolean {
+        if (refresh != expectedRefreshToken) return false
+        saveSession(tokens)
+        return true
+    }
+
+    override suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean {
+        if (refresh != expectedRefreshToken) return false
+        clear()
+        return true
     }
 
     override fun accessToken(): String? = access
@@ -170,24 +184,24 @@ private class FakeAuthenticatorTokenStore(
 
     override suspend fun saveAccessToken(token: String) {
         access = token
-        sessionState.value = true
+        mutableSessionState.value = true
     }
 
     override suspend fun saveTokens(accessToken: String, refreshToken: String) {
         access = accessToken
         refresh = refreshToken
-        sessionState.value = true
+        mutableSessionState.value = true
     }
 
     override suspend fun saveSession(tokens: SessionTokens) {
         access = tokens.accessToken
         refresh = tokens.refreshToken
-        sessionState.value = true
+        mutableSessionState.value = true
     }
 
     override suspend fun clear() {
         access = null
         refresh = null
-        sessionState.value = false
+        mutableSessionState.value = false
     }
 }

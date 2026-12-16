@@ -109,10 +109,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class ApiWithdrawalRequest(val password: String? = null, val reason: String? = null, val reasonDetail: String? = null)
 
-@Serializable data class ApiLoginRequest(val email: String, val password: String, val captchaToken: String? = null)
-
-@Serializable data class ApiRefreshRequest(val refreshToken: String)
-
 @Serializable data class ApiProviderTokenRequest(val token: String)
 
 @Serializable data class ApiSocialSignupRequest(

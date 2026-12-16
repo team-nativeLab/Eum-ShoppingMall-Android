@@ -80,6 +80,7 @@ fun AuthLoginRoute(
     var isPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var failedAttemptCount by rememberSaveable { mutableIntStateOf(0) }
     var isServiceUnavailable by rememberSaveable { mutableStateOf(false) }
+    var isCaptchaRequired by rememberSaveable { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf(charArrayOf()) }
     var isSocialProcessing by remember { mutableStateOf(false) }
@@ -122,10 +123,19 @@ fun AuthLoginRoute(
 
                 LoginAuthResult.InvalidCredentials -> {
                     isServiceUnavailable = false
+                    isCaptchaRequired = false
                     failedAttemptCount += 1
                 }
 
-                LoginAuthResult.ServiceUnavailable -> isServiceUnavailable = true
+                LoginAuthResult.CaptchaRequired -> {
+                    isServiceUnavailable = false
+                    isCaptchaRequired = true
+                }
+
+                LoginAuthResult.ServiceUnavailable -> {
+                    isServiceUnavailable = true
+                    isCaptchaRequired = false
+                }
             }
         }
     }
@@ -140,6 +150,7 @@ fun AuthLoginRoute(
                 isCredentialsInvalid = failedAttemptCount > 0 && !isServiceUnavailable,
                 failedAttemptCount = failedAttemptCount.coerceAtMost(MAX_LOGIN_ATTEMPTS_SHOWN),
                 isServiceUnavailable = isServiceUnavailable,
+                isCaptchaRequired = isCaptchaRequired,
                 isSubmitEnabled = email.isNotBlank() && password.isNotEmpty() && !isSubmitting,
             ),
             socialAvailability = socialAvailability,

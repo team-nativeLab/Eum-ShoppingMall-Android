@@ -122,12 +122,12 @@ class AuthRemoteDataSourceTest {
         val request = ApiRefreshRequest(refreshToken = "refresh")
 
         val failure = assertThrows(AuthFailure::class.java) {
-            runBlocking { createDataSource("logout", Response.success(ApiEnvelope(success = true, data = "unexpected"))).logout(request) }
+            runBlocking { createDataSource("logout", Response.success(ApiEnvelope(success = true, data = "unexpected"))).logout(request, "access") }
         }
         assertEquals(AuthError.InvalidResponse, failure.error)
         runBlocking {
             createDataSource("logout", Response.success(ApiEnvelope<String?>(success = true, data = null)))
-                .logout(request)
+                .logout(request, "access")
         }
     }
 
@@ -136,7 +136,7 @@ class AuthRemoteDataSourceTest {
         val request = ApiRefreshRequest(refreshToken = "refresh")
         val serializationFailure = assertThrows(AuthFailure::class.java) {
             runBlocking {
-                createDataSource("logout", failure = SerializationException("invalid payload")).logout(request)
+                createDataSource("logout", failure = SerializationException("invalid payload")).logout(request, "access")
             }
         }
         assertEquals(AuthError.InvalidResponse, serializationFailure.error)

@@ -46,9 +46,12 @@ class TokenRefreshCoordinator(
 
     suspend fun restoreSession(): Boolean = mutex.withLock { refreshCurrentSession() != null }
 
-    suspend fun logout(revoke: suspend (String) -> Unit) {
+    suspend fun logout(revoke: suspend (String) -> Unit) = logoutWithAccess { _, refresh -> revoke(refresh) }
+
+    suspend fun logoutWithAccess(revoke: suspend (String?, String) -> Unit) {
         var clearFailure: Exception? = null
-        val refreshToken = mutex.withLock {
+        val (accessToken, refreshToken) = mutex.withLock {
+            val pendingAccessToken = publishedSession.accessToken
             val pendingRefreshToken = tokenStore.refreshToken()
             publishNewSession(null)
             try {
@@ -58,12 +61,12 @@ class TokenRefreshCoordinator(
             } catch (failure: Exception) {
                 clearFailure = failure
             }
-            pendingRefreshToken
+            pendingAccessToken to pendingRefreshToken
         }
 
         var revokeFailure: Exception? = null
         try {
-            if (refreshToken != null) revoke(refreshToken)
+            if (refreshToken != null) revoke(accessToken, refreshToken)
         } catch (cancelled: CancellationException) {
             clearFailure?.let(cancelled::addSuppressed)
             throw cancelled
@@ -94,14 +97,26 @@ class TokenRefreshCoordinator(
         val refreshToken = tokenStore.refreshToken() ?: return clearSessionLocked()
         return try {
             val rotatedTokens = refresh(refreshToken)
-            tokenStore.saveSession(rotatedTokens.toSessionTokens(nowEpochMillis()))
+            if (!tokenStore.saveRefreshedSession(refreshToken, rotatedTokens.toSessionTokens(nowEpochMillis()))) return null
             publishRotatedAccessToken(rotatedTokens.accessToken, sessionAtRefreshStart.epoch)
             rotatedTokens.accessToken
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            clearSessionLocked()
+            if (clearRefreshedSessionIfCurrent(refreshToken)) {
+                publishNewSession(null)
+                sessionExpiredEvents?.emit()
+            }
+            null
         }
+    }
+
+    private suspend fun clearRefreshedSessionIfCurrent(refreshToken: String): Boolean = try {
+        tokenStore.clearIfRefreshTokenMatches(refreshToken)
+    } catch (failure: Exception) {
+        publishNewSession(null)
+        sessionExpiredEvents?.emit()
+        throw failure
     }
 
     private suspend fun clearSessionLocked(): String? {

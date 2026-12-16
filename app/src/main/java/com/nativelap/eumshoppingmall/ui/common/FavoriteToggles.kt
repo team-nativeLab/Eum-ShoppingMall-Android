@@ -17,6 +17,10 @@ class FavoriteToggles(
 ) {
     fun isFavorite(productId: String): Boolean = productId in favoriteIdsState.value
 
+    fun clear() {
+        favoriteIdsState.value = emptySet()
+    }
+
     fun toggle(productId: String) {
         if (!isLoggedIn) {
             onLoginRequired()

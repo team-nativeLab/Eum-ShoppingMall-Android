@@ -7,9 +7,11 @@ import com.nativelap.eumshoppingmall.core.session.sessionModule
 import com.nativelap.eumshoppingmall.feature.account.accountModule
 import com.nativelap.eumshoppingmall.feature.auth.authModule
 import com.nativelap.eumshoppingmall.feature.auth.initializeAuthSdk
+import com.nativelap.eumshoppingmall.feature.catalog.catalogFeatureModule
 import com.nativelap.eumshoppingmall.feature.catalog.catalogModule
 import com.nativelap.eumshoppingmall.feature.events.eventsModule
 import com.nativelap.eumshoppingmall.feature.home.homeModule
+import com.nativelap.eumshoppingmall.feature.reviews.reviewsFeatureModule
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,16 +32,16 @@ class EumShoppingMallApplication : Application() {
                 networkModule(BuildConfig.API_BASE_URL, NetworkBuildConfig.ENABLE_NETWORK_LOGGING),
                 dataModule,
                 startupModule,
-                sessionModule,
+                catalogFeatureModule,
+                reviewsFeatureModule,
                 homeModule,
                 catalogModule,
                 eventsModule,
                 accountModule,
+                sessionModule,
                 authModule,
                 module {
-                    single<CoroutineScope>(named(PROCESS_SCOPE)) {
-                        CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                    }
+                    single<CoroutineScope>(named(PROCESS_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
                 },
             )
         }

@@ -1,34 +1,40 @@
 # Eum ShoppingMall Android
 
-이음산업건설 쇼핑몰의 상품 탐색과 구매 흐름을 제공하는 Kotlin·Jetpack Compose Android 앱입니다. 건설 자재 구매 담당자(B2B)와 일반 소비자(B2C)를 위한 화면을 제공하며, 현재 계정 인증 기능은 앱 API에 연결되어 있습니다.
+이음산업건설 쇼핑몰의 상품 탐색·상세, 리뷰·상품 문의와 구매 흐름을 제공하는 Kotlin·Jetpack Compose Android 앱입니다. 건설 자재 구매 담당자(B2B)와 일반 소비자(B2C)를 위해 앱 API와 로컬 장바구니를 연결합니다.
 
 ## 프로젝트 현황
 
-- `MainActivity`는 장바구니 DataStore, build type별 화면 데이터 제공자, Navigation 3의 `EumMainNavDisplay`를 연결합니다.
+- `MainActivity`는 장바구니 DataStore, build type별 화면 데이터 제공자, Navigation 3의 `EumMainNavDisplay`를 연결합니다. API 기반 상품 기능은 `core` 계층을 통해 서버 데이터를 사용합니다.
 - 화면 흐름에는 홈, 카테고리, 상품 목록·상세, 검색·검색 결과·빈 결과, 브랜드, 장바구니, 로그인, 주문·결제·주문 상세, 마이페이지 및 고객 지원이 포함됩니다.
 - 하단의 홈·카테고리·검색·장바구니·마이 탭은 각각 back stack을 유지합니다. 흐름 상세는 [`docs/APP_FLOW.md`](docs/APP_FLOW.md)에 있습니다.
-- 장바구니 항목은 Preferences DataStore에 로컬로 저장됩니다. 서버와 동기화되지는 않습니다.
-- Debug 빌드는 화면 흐름 확인용 샘플 상품 데이터를 사용하며 Release 빌드는 빈 화면 데이터 제공자를 사용합니다. 상품·장바구니 외의 상거래 서버 기능(결제, 주문 저장, 1:1 문의 접수)은 연결되지 않았습니다.
-- 로그인, 카카오·Google 소셜 로그인, 이메일 인증·가입, 이메일 찾기, 이메일 인증번호를 통한 비밀번호 재설정, 서버 약관 조회가 앱 API에 연결되어 있습니다. Debug API 주소는 개발·테스트 서버입니다(출처: 사용자 답변, 2026-12-15). Release 빌드는 별도 API 주소가 필수이며, 운영 API 주소는 아직 제공되지 않았습니다(출처: 사용자 답변, 2026-12-15).
-- 세션 토큰은 `:core:session`의 Android Keystore 기반 저장소에 보관합니다. Refresh token 갱신은 `:core:network`에서 직렬화하고, 로그아웃 API 요청은 인증 Repository 경로를 통해 처리합니다. 휴대폰 번호는 가입 시 선택 입력이며 휴대폰 인증은 제공하지 않습니다.
-- 카카오·Google 로그인은 `local.properties`의 설정값을 사용합니다. 설정값이 비어 있는 공급자의 로그인 버튼은 비활성화됩니다. 제공자 콘솔 등록 및 서버 측 설정은 별도로 확인해야 합니다.
-- 햄버거 버튼은 5개 탭 루트의 왼쪽에 있고, 왼쪽에서 슬라이드 인하는 사이드바에서 베스트·추천·할인 목록, 찜 목록, 공지, 고객센터·FAQ, 이용안내·약관, 알림, 설정으로 이동합니다. 알림과 설정의 나머지 서버 기능은 준비 중이며, 설정 화면의 마케팅 수신 동의 철회는 앱 API에 연결되어 있습니다.
-- 회원가입은 이메일 인증번호 확인 후 이메일·이름·비밀번호와 필수 약관 동의를 제출합니다. 휴대폰 번호와 마케팅 수신 동의는 선택 입력이며, 앱 로고는 "안전맛집"으로 통일되어 있습니다.
-- 가격이 표시되지 않는 상품은 상품 상세·옵션 시트·검색 결과 없음·장바구니에서 상품명을 채운 1:1 문의 작성 화면으로 연결됩니다.
+- 상품 목록·검색, 상품 상세·연관 상품, 배송 정책·배송 안내, 리뷰 조회·작성·수정·삭제·신고, 상품 문의 조회·작성·삭제는 앱 API에 연결되어 있습니다. 리뷰 작성은 서버가 허용한 주문 상품에 한하며, 사진은 최대 4장까지 첨부할 수 있습니다. 상품 문의는 로그인 후 작성할 수 있고 답변 전 본인 문의를 삭제할 수 있습니다.
+- 이메일·카카오·Google 로그인, 이메일 인증·가입, 이메일 찾기, 이메일 인증번호를 통한 비밀번호 재설정, 서버 약관 조회와 마케팅 동의 철회는 앱 API에 연결되어 있습니다.
+- 세션 토큰은 Android Keystore로 암호화해 저장하며 갱신 요청은 직렬화합니다. 휴대폰 번호는 가입 시 선택 입력이며 휴대폰 인증은 제공하지 않습니다.
+- Debug API 주소는 개발·테스트 서버입니다. Release에는 별도 API 주소가 필수이며 운영 주소는 미제공 상태입니다(출처: 사용자 답변, 2026-12-15).
+- 카카오·Google 로그인은 local.properties 설정값을 사용합니다. 미설정 공급자의 버튼은 비활성화됩니다.
+- 장바구니 항목은 Preferences DataStore에 로컬로 저장됩니다. 장바구니·주문 정보는 서버와 동기화되지 않습니다.
+- Debug 빌드는 API 연결 범위 밖의 화면에서 흐름 확인용 샘플 데이터를 사용합니다. Release 빌드는 해당 화면의 빈 데이터 제공자를 사용합니다. 결제와 주문 저장, 일반 1:1 고객 문의 접수는 서버에 연결되지 않았습니다.
+- 햄버거 버튼은 5개 탭 루트의 왼쪽에 있고, 왼쪽에서 슬라이드 인하는 사이드바에서 베스트·추천·할인 목록, 찜 목록, 공지, 고객센터·FAQ, 이용안내·약관, 알림, 설정으로 이동합니다. 알림과 설정은 서버 연동 전이라 빈 상태·"준비 중" 고지로 열립니다.
+- 가격이 표시되지 않는 상품은 상품 상세·옵션 시트·검색 결과 없음·장바구니에서 기존 1:1 문의 작성 화면으로 연결됩니다. 이 경로는 상품 문의 API와 별도이며 문의 접수의 서버 저장은 연결되지 않았습니다.
+- 상품 이미지 요청은 인증 API 클라이언트와 분리되어 있습니다. 현재 확인한 서버 이미지 asset 경로는 무인증 요청에 `401`을 반환해 이미지가 표시되지 않을 수 있습니다. 서버의 이미지 접근 정책 확인이 필요합니다.
+- Swagger에서 CAPTCHA 발급 API 계약을 확인하지 못했습니다. 로그인 API가 `CAPTCHA_REQUIRED`를 반환하는 계정에서는 CAPTCHA 완료 방식이 확인될 때까지 로그인을 끝낼 수 없습니다.
 - Debug 화면 갤러리에는 A-01~A-57(A-15·A-25 제외)의 Preview fixture가 있습니다. Fixture 제공 여부는 production 화면 연결이나 시각 검증 완료를 뜻하지 않습니다.
 - `docs/FIGMA_APP_RESPONSIVE_AUDIT.md`에는 320dp·390dp·800dp 및 큰 글자 배율의 Preview·캡처 근거가 있습니다. 캡처가 있는 상태도 전체 Figma pixel 비교 완료를 뜻하지 않으며, 일부 overlay 캡처와 110개 node의 런타임 전수 검증은 미완료입니다.
 - 전수 시각·반응형 비교는 미완료입니다. 스크롤·IME 입력과 모든 프레임·상태 조합이 검증된 것은 아닙니다.
 - Figma Light 디자인 토큰과 공통 Android 리소스가 반영되어 있습니다.
-- 제품 요구사항 문서(PRD)는 저장소에서 확인되지 않았습니다.
+- 제품 의도 브리프는 [`docs/PRODUCT_BRIEF.md`](docs/PRODUCT_BRIEF.md)에 있습니다. 별도 제품 요구사항 문서(PRD)는 저장소에서 확인되지 않았습니다.
 
 ## 기술 구성
 
 | 항목 | 설정 |
 |---|---|
-| 모듈 | `:app`, `:feature:auth`, `:feature:startup`, `:core:network`, `:core:data`, `:core:domain`, `:core:model`, `:core:session` |
+| 모듈 | `:app`, `:core:network`, `:core:model`, `:core:domain`, `:core:data`, `:core:session`, `:feature:startup`, `:feature:auth`, `:feature:account`, `:feature:home`, `:feature:events`, `:feature:catalog`, `:feature:reviews` |
 | UI | Kotlin, Jetpack Compose, Material 3 |
 | Navigation | AndroidX Navigation 3 |
-| 로컬 저장소 | Preferences DataStore (장바구니) |
+| 의존성 주입 | Koin |
+| 네트워크 | Retrofit, OkHttp, kotlinx.serialization |
+| 이미지 | Coil 3 |
+| 로컬 저장소 | Preferences DataStore (장바구니), Android Keystore AES-GCM (세션 토큰) |
 | Application ID | `com.nativelap.eumshoppingmall` |
 | Compile SDK | Android SDK 37 |
 | Min SDK | 34 |
@@ -119,22 +125,48 @@ adb shell am start -n com.nativelap.eumshoppingmall/.debuggallery.ScreenGalleryA
 - 자동 수정은 읽기 권한만 가진 작업에서 PR 수정·빌드·단위 테스트를 수행하고, 별도 작업이 허용 경로의 검증된 패치만 게시합니다. 자동 수정 API secret은 해당 공급자와 `ci-autofix` Environment가 설정되기 전에는 주입되지 않습니다.
 - `.agents/skills/`에는 Android 개발용 HeartGuard 스킬 15개가 있습니다.
 
+## 아키텍처
+
+앱 UI는 `core:domain`의 Repository·UseCase 계약을 사용합니다. `core:data`가 API DTO를 공통 모델로 매핑하고, `core:network`에서 오류를 처리합니다. `feature:catalog`과 `feature:reviews`는 각 기능 UI를 소유하며 서로의 구현에 의존하지 않습니다.
+
+```text
+app (Navigation·앱 조립)
+ ├── feature:catalog ──┐
+ ├── feature:reviews ──┼── core:domain → core:data → core:network
+ └── feature:startup ─┘         │
+                         core:model · core:session
+```
+
 ## 프로젝트 구조
 
 ```text
 EumShoppingMall/
-├── app/                    # 앱 진입점, Navigation 3, 세션 기반 화면 조립
-├── feature/
-│   ├── auth/               # 인증 화면과 ViewModel
-│   └── startup/            # 앱 시작 및 세션 복원 흐름
+├── app/
+│   └── src/
+│       ├── main/
+│       │   ├── java/com/nativelap/eumshoppingmall/
+│       │   │   ├── MainActivity.kt # 앱 진입점과 앱 상태 연결
+│       │   │   ├── data/local/      # 장바구니 DataStore
+│       │   │   ├── navigation/     # 목적지와 Navigation 3 화면 흐름
+│       │   │   └── ui/              # 기능별 Compose Route·Screen·ViewModel
+│       │   └── res/                # Android 리소스
+│       ├── debug/                  # 샘플 데이터 제공자·화면 갤러리
+│       ├── release/                # 빈 화면 데이터 제공자
+│       ├── test/                   # 로컬 단위 테스트
+│       └── androidTest/            # Android 계측 테스트
 ├── core/
-│   ├── network/            # Retrofit API 계약, 네트워크·토큰 갱신
-│   ├── data/               # 원격 데이터 소스와 Repository 구현
-│   ├── domain/             # Repository 계약과 UseCase
-│   ├── model/              # 공통 모델
-│   └── session/            # Keystore 기반 세션 토큰 저장
-├── docs/                   # 제품 의도 브리프와 화면 흐름 문서
-├── gradle/libs.versions.toml
+│   ├── network/                    # Retrofit·OkHttp, API DTO, 오류 처리
+│   ├── model/                      # feature 간 공유 도메인 모델
+│   ├── domain/                     # Repository 계약과 UseCase
+│   ├── data/                       # API 데이터 소스와 Repository 구현
+│   └── session/                    # 인증 세션 토큰 저장 계약·구현
+├── feature/
+│   ├── startup/                    # 앱 시작 기능
+│   ├── catalog/                    # 상품 상세·상품 문의 화면
+│   └── reviews/                    # 리뷰 조회·작성 화면
+├── gradle/libs.versions.toml       # 라이브러리 및 플러그인 버전 카탈로그
+├── docs/APP_FLOW.md                 # 앱 화면 흐름과 Navigation 3 설명
+├── build.gradle.kts
 └── settings.gradle.kts
 ```
 

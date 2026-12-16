@@ -37,7 +37,7 @@ interface AuthRemoteDataSource {
     suspend fun confirmPasswordReset(request: ApiPasswordResetConfirmRequest)
     suspend fun legalDocument(type: String): ApiLegalDocument
     suspend fun updateMarketingConsent(request: ApiMarketingConsentRequest): ApiMarketingConsentResponse
-    suspend fun logout(request: ApiRefreshRequest)
+    suspend fun logout(request: ApiRefreshRequest, accessToken: String)
 }
 
 class AuthRemoteDataSourceImpl(
@@ -56,7 +56,7 @@ class AuthRemoteDataSourceImpl(
     override suspend fun confirmPasswordReset(request: ApiPasswordResetConfirmRequest) = executor.executeVoidAuth { service.confirmPasswordReset(request) }
     override suspend fun legalDocument(type: String) = executor.executeAuth { service.getLegalDocument(type) }
     override suspend fun updateMarketingConsent(request: ApiMarketingConsentRequest) = executor.executeAuth { authenticatedService.updateMarketingConsent(request) }
-    override suspend fun logout(request: ApiRefreshRequest) = executor.executeVoidAuth { service.logout(request) }
+    override suspend fun logout(request: ApiRefreshRequest, accessToken: String) = executor.executeVoidAuth { service.logout(request, "Bearer $accessToken") }
 }
 
 private suspend fun <T : Any> ApiExecutor.executeAuth(request: suspend () -> retrofit2.Response<com.nativelap.eumshoppingmall.core.network.ApiEnvelope<T>>): T = try {

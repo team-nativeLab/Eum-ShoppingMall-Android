@@ -2,21 +2,28 @@ package com.nativelap.eumshoppingmall.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
+import java.util.IdentityHashMap
 
 /**
  * 지금 그리는 NavEntry가 속한 탭.
@@ -85,9 +92,10 @@ fun EumMainNavigationState.rememberNavEntries(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ): List<NavEntry<NavKey>> {
     val saveableStateDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
-    val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    val entryIdentityRegistry = remember { NavEntryIdentityRegistry() }
+    val viewModelStoreDecorator = rememberEumViewModelStoreNavEntryDecorator(entryIdentityRegistry)
     val entryDecorators = remember(saveableStateDecorator, viewModelStoreDecorator) {
-        listOf(saveableStateDecorator, viewModelStoreDecorator)
+        listOf(viewModelStoreDecorator, saveableStateDecorator)
     }
     val entriesByTab = backStacks.mapValues { (tab, backStack) ->
         key(tab) {
@@ -97,7 +105,7 @@ fun EumMainNavigationState.rememberNavEntries(
                     val baseEntry = entryProvider(navKey)
                     NavEntry(
                         key = navKey,
-                        contentKey = "${tab.name}/${baseEntry.contentKey}",
+                        contentKey = entryIdentityRegistry.contentKey(tab, navKey, baseEntry.contentKey),
                         metadata = baseEntry.metadata,
                     ) {
                         CompositionLocalProvider(LocalEumOwnerTab provides tab) {
@@ -118,5 +126,56 @@ fun EumMainNavigationState.rememberNavEntries(
         startTabEntries
     } else {
         startTabEntries + entriesByTab.getValue(currentTab)
+    }
+}
+
+internal class NavEntryIdentityRegistry {
+    private var nextEntryId = 0L
+    private val contentKeysByEntry = IdentityHashMap<NavKey, MutableMap<MainNavigationTab, String>>()
+    private val entriesByContentKey = mutableMapOf<String, Pair<NavKey, MainNavigationTab>>()
+
+    fun contentKey(tab: MainNavigationTab, entry: NavKey, baseContentKey: Any): String {
+        val contentKey = contentKeysByEntry.getOrPut(entry) { mutableMapOf() }.getOrPut(tab) {
+            "${tab.name}/$baseContentKey/${++nextEntryId}"
+        }
+        entriesByContentKey[contentKey] = entry to tab
+        return contentKey
+    }
+
+    fun remove(contentKey: Any) {
+        val (entry, tab) = entriesByContentKey.remove(contentKey) ?: return
+        contentKeysByEntry[entry]?.let { tabKeys ->
+            tabKeys.remove(tab)
+            if (tabKeys.isEmpty()) contentKeysByEntry.remove(entry)
+        }
+    }
+}
+
+@Composable
+private fun rememberEumViewModelStoreNavEntryDecorator(entryIdentityRegistry: NavEntryIdentityRegistry): NavEntryDecorator<NavKey> {
+    val storesByContentKey = remember { mutableStateMapOf<Any, ViewModelStoreOwner>() }
+    DisposableEffect(storesByContentKey) {
+        onDispose {
+            storesByContentKey.values.forEach { owner -> owner.viewModelStore.clear() }
+            storesByContentKey.clear()
+        }
+    }
+    return remember(storesByContentKey) {
+        NavEntryDecorator(
+            onPop = { contentKey ->
+                storesByContentKey.remove(contentKey)?.viewModelStore?.clear()
+                entryIdentityRegistry.remove(contentKey)
+            },
+            decorate = { entry ->
+                val owner = storesByContentKey.getOrPut(entry.contentKey) {
+                    object : ViewModelStoreOwner {
+                        override val viewModelStore = ViewModelStore()
+                    }
+                }
+                CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+                    entry.Content()
+                }
+            },
+        )
     }
 }

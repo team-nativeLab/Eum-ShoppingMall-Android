@@ -3,11 +3,12 @@ package com.nativelap.eumshoppingmall.core.data
 import com.nativelap.eumshoppingmall.core.domain.AppAuthRepository
 import com.nativelap.eumshoppingmall.core.domain.AuthResult
 import com.nativelap.eumshoppingmall.core.network.ApiAuthResult
+import com.nativelap.eumshoppingmall.core.network.ApiException
 import com.nativelap.eumshoppingmall.core.network.ApiSocialSignupRequest
 import com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator
+import com.nativelap.eumshoppingmall.core.network.auth.ApiTokenPair
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
-import com.nativelap.eumshoppingmall.core.session.SessionTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,38 +42,11 @@ class AppAuthRepositoryImpl(
         ).toDomainAndSave()
     }
 
-    override suspend fun refreshSession(): Boolean = sessionMutex.withLock {
-        val currentRefresh = tokenStore.refreshToken()
-        if (currentRefresh == null) {
-            tokenStore.clear()
-            sessionExpiredEvents.emit()
-            return@withLock false
-        }
-        try {
-            val authenticated = remote.refresh(currentRefresh).toDomainAndSave() == AuthResult.Authenticated
-            if (!authenticated) {
-                tokenStore.clear()
-                sessionExpiredEvents.emit()
-            }
-            authenticated
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (exception: Exception) {
-            tokenStore.clear()
-            sessionExpiredEvents.emit()
-            throw exception
-        }
-    }
+    override suspend fun refreshSession(): Boolean = sessionMutex.withLock { sessionCoordinator.restoreSession() }
 
     override suspend fun logout() = sessionMutex.withLock {
-        val accessToken = tokenStore.accessToken()
-        val refreshToken = tokenStore.refreshToken()
-        try {
-            if (accessToken != null && refreshToken != null) {
-                remote.logout(accessToken, refreshToken)
-            }
-        } finally {
-            tokenStore.clear()
+        sessionCoordinator.logoutWithAccess { accessToken, refreshToken ->
+            if (accessToken != null) remote.logout(accessToken, refreshToken)
         }
     }
 
@@ -80,22 +54,14 @@ class AppAuthRepositoryImpl(
 
     private suspend fun ApiAuthResult.toDomainAndSave(): AuthResult {
         if (signupRequired) return AuthResult.SignupRequired(requireNotNull(signupToken), name, email, provider)
-        val now = System.currentTimeMillis()
-        val accessTokenExpiresAt = tokenExpiryEpochMillis(now, requireNotNull(expiresIn))
-        val refreshTokenExpiresAt = tokenExpiryEpochMillis(now, requireNotNull(refreshTokenExpiresIn))
-        tokenStore.saveSession(
-            SessionTokens(
-                accessToken = requireNotNull(accessToken),
-                accessTokenExpiresAtEpochMillis = accessTokenExpiresAt,
-                refreshToken = requireNotNull(refreshToken),
-                refreshTokenExpiresAtEpochMillis = refreshTokenExpiresAt,
+        sessionCoordinator.saveTokens(
+            ApiTokenPair(
+                requireNotNull(accessToken),
+                requireNotNull(expiresIn),
+                requireNotNull(refreshToken),
+                requireNotNull(refreshTokenExpiresIn),
             ),
         )
         return AuthResult.Authenticated
     }
-}
-
-private fun tokenExpiryEpochMillis(nowEpochMillis: Long, expiresInSeconds: Long): Long {
-    require(expiresInSeconds > 0)
-    return Math.addExact(nowEpochMillis, Math.multiplyExact(expiresInSeconds, 1_000L))
 }

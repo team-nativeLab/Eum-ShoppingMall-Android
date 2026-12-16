@@ -27,6 +27,7 @@ fun networkModule(
         NetworkClients.retrofit(baseUrl, get(named(PUBLIC_HTTP_CLIENT)), get())
     }
     single<ApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(ApiService::class.java) }
+    single<AppAuthApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(AppAuthApiService::class.java) }
     single<TokenRefreshCoordinator> {
         TokenRefreshCoordinator(get<SecureTokenStore>(), { refreshToken ->
             get<ApiExecutor>().execute { get<ApiService>().refresh(ApiRefreshRequest(refreshToken)) }
@@ -46,7 +47,6 @@ fun networkModule(
             .create(get<TokenRefreshCoordinator>(), get<SessionAuthenticator>())
             .create(ApiService::class.java)
     }
-    single<AppAuthApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(AppAuthApiService::class.java) }
     single { ApiErrorParser(get()) }
     single { ApiExecutor(get()) }
 }

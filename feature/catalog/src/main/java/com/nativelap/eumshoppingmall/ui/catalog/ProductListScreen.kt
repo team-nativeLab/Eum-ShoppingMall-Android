@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -120,7 +121,34 @@ fun CatalogProductListScreen(
                         // Figma 격자 행 간격은 24dp다. 리스트 행 간격은 기존 16dp를 유지한다.
                         verticalArrangement = Arrangement.spacedBy(if (uiModel.isListLayout) EumSpacing.x16 else EumSpacing.x24),
                     ) {
-                        if (uiModel.products.isEmpty()) {
+                        if (uiModel.isLoading) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = EumSpacing.x32),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        } else if (uiModel.categoryNotMapped) {
+                            item {
+                                Text(
+                                    "이 카테고리는 서버 분류 연결이 확인되지 않아 목록을 표시할 수 없습니다.",
+                                    Modifier.fillMaxWidth().padding(EumSpacing.x20),
+                                    color = MaterialTheme.eumColors.textSecondary,
+                                )
+                            }
+                        } else if (uiModel.loadFailed) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = EumSpacing.x32),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text("상품을 불러오지 못했습니다.", color = MaterialTheme.eumColors.textSecondary)
+                                    TextButton(onClick = { onEvent(CatalogProductListEvent.RetryClicked) }) { Text("다시 시도") }
+                                }
+                            }
+                        } else if (uiModel.products.isEmpty()) {
                             item {
                                 if (uiModel.isLoading) {
                                     Box(
@@ -202,7 +230,22 @@ fun CatalogProductListScreen(
                                 }
                             }
                         }
-                        if (hasMoreProducts) {
+                        if (uiModel.isLoadingMore) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = EumSpacing.x16),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        } else if (uiModel.loadMoreFailed) {
+                            item {
+                                TextButton(onClick = { onEvent(CatalogProductListEvent.LoadMoreClicked) }) {
+                                    Text("상품을 더 불러오지 못했습니다. 다시 시도")
+                                }
+                            }
+                        } else if (hasMoreProducts) {
                             item {
                                 CatalogLoadMoreButton(onClick = { onEvent(CatalogProductListEvent.LoadMoreClicked) })
                             }

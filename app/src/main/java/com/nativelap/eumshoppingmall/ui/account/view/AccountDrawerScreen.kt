@@ -221,7 +221,7 @@ fun AccountDrawerScreen(
                     HorizontalDivider(color = MaterialTheme.eumColors.line)
                     Row(Modifier.fillMaxWidth().padding(horizontal = EumSpacing.x8), horizontalArrangement = Arrangement.spacedBy(EumSpacing.x8), verticalAlignment = Alignment.CenterVertically) {
                         if (isLoggedIn) {
-                            DrawerFooterButton(R.drawable.ic_log_out, stringResource(R.string.account_logout), note = stringResource(R.string.settings_preparing)) { onEvent(AccountDrawerScreenEvent.LogoutClicked) }
+                            DrawerFooterButton(R.drawable.ic_log_out, stringResource(R.string.account_logout)) { onEvent(AccountDrawerScreenEvent.LogoutClicked) }
                         }
                     }
                 }

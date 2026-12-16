@@ -21,6 +21,65 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class TokenRefreshCoordinatorTest {
     @Test
+    fun concurrentRequestsShareFailureAndInvalidateSessionBeforeLogout() = runBlocking {
+        val store = FakeSecureTokenStore("old-access", "old-refresh")
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<Unit>()
+        val refreshCalls = AtomicInteger()
+        val coordinator = TokenRefreshCoordinator(store, {
+            refreshCalls.incrementAndGet()
+            started.complete(Unit)
+            finish.await()
+            throw ApiException(ApiError.Network("offline"))
+        })
+        val epoch = coordinator.sessionSnapshot().epoch
+        val requests = List(8) { async { coordinator.refreshAfterUnauthorized("old-access", epoch) } }
+        started.await()
+        var revoked = false
+        val logout = async { coordinator.logout { revoked = true } }
+        yield()
+        finish.complete(Unit)
+        assertEquals(List(8) { null }, requests.awaitAll())
+        logout.await()
+        assertEquals(1, refreshCalls.get())
+        assertFalse(revoked)
+        assertNull(store.accessToken())
+        assertNull(store.refreshToken())
+        assertNull(coordinator.sessionSnapshot().accessToken)
+    }
+
+    @Test
+    fun serverFailureInvalidatesSessionAndOldRequestsCannotAffectNewLogin() = runBlocking {
+        val store = FakeSecureTokenStore("old-access", "old-refresh")
+        val coordinator = TokenRefreshCoordinator(store) {
+            throw ApiException(ApiError.Http(503, "SERVICE_UNAVAILABLE", "retry", emptyList()))
+        }
+        val epoch = coordinator.sessionSnapshot().epoch
+        assertNull(coordinator.refreshAfterUnauthorized("old-access", epoch))
+        assertFalse(store.hasSession.value)
+        coordinator.saveTokens(ApiTokenPair("new-access", 900, "new-refresh", 3600))
+        assertNull(coordinator.refreshAfterUnauthorized("old-access", epoch))
+        assertEquals("new-refresh", store.refreshToken())
+    }
+
+    @Test
+    fun cancelledRefreshPropagatesWithoutInvalidatingSession() = runBlocking {
+        val store = FakeSecureTokenStore("old-access", "old-refresh")
+        val started = CompletableDeferred<Unit>()
+        val coordinator = TokenRefreshCoordinator(store) {
+            started.complete(Unit)
+            CompletableDeferred<ApiTokenPair>().await()
+        }
+        val pending = async { coordinator.refreshAfterUnauthorized("old-access") }
+        started.await()
+        pending.cancel()
+        pending.join()
+        assertTrue(pending.isCancelled)
+        assertEquals("old-refresh", store.refreshToken())
+        assertEquals("old-access", coordinator.accessToken())
+    }
+
+    @Test
     fun concurrentUnauthorizedCallsRotateTokenOnlyOnce() = runBlocking {
         val store = FakeSecureTokenStore("old-access", "single-use-refresh")
         val refreshCount = AtomicInteger()
@@ -147,7 +206,8 @@ class TokenRefreshCoordinatorTest {
     @Test
     fun failedRefreshStillPublishesInactiveSessionWhenPersistenceClearFails() = runBlocking {
         val clearFailure = IllegalStateException("secure store unavailable")
-        val store = FakeSecureTokenStore("old-access", "single-use-refresh").apply { this.clearFailure = clearFailure }
+        val store = FakeSecureTokenStore("old-access", "single-use-refresh")
+        store.clearFailure = clearFailure
         val coordinator = TokenRefreshCoordinator(store) { error("refresh rejected") }
 
         val failure = runCatching { coordinator.refreshAfterUnauthorized("old-access") }.exceptionOrNull()
@@ -200,7 +260,8 @@ class TokenRefreshCoordinatorTest {
     @Test
     fun failedLocalClearStillAttemptsRemoteLogoutAndKeepsPublishedSessionCleared() = runBlocking {
         val expectedClearFailure = IllegalStateException("secure store unavailable")
-        val store = FakeSecureTokenStore("access", "refresh").apply { clearFailure = expectedClearFailure }
+        val store = FakeSecureTokenStore("access", "refresh")
+        store.clearFailure = expectedClearFailure
         val coordinator = TokenRefreshCoordinator(store) { error("unexpected refresh") }
         var revokedToken: String? = null
 
@@ -260,32 +321,43 @@ private class FakeSecureTokenStore(
 ) : SecureTokenStore {
     var savedSession: SessionTokens? = null
     var clearFailure: Exception? = null
-    private val sessionState = MutableStateFlow(access != null)
-    override val hasSession: StateFlow<Boolean> = sessionState
+    private val mutableSessionState = MutableStateFlow(access != null)
+    override val hasSession: StateFlow<Boolean> = mutableSessionState
     override fun publishSessionState(isActive: Boolean) {
-        sessionState.value = isActive
+        mutableSessionState.value = isActive
+    }
+    override fun hasValidSession(): Boolean = refresh != null
+    override suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: SessionTokens): Boolean {
+        if (refresh != expectedRefreshToken) return false
+        saveSession(tokens)
+        return true
+    }
+    override suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean {
+        if (refresh != expectedRefreshToken) return false
+        clear()
+        return true
     }
     override fun accessToken() = access
     override suspend fun refreshToken() = refresh
     override suspend fun saveAccessToken(token: String) {
         access = token
-        sessionState.value = true
+        mutableSessionState.value = true
     }
     override suspend fun saveTokens(accessToken: String, refreshToken: String) {
         access = accessToken
         refresh = refreshToken
-        sessionState.value = true
+        mutableSessionState.value = true
     }
     override suspend fun saveSession(tokens: SessionTokens) {
         savedSession = tokens
         access = tokens.accessToken
         refresh = tokens.refreshToken
-        sessionState.value = true
+        mutableSessionState.value = true
     }
     override suspend fun clear() {
         clearFailure?.let { throw it }
         access = null
         refresh = null
-        sessionState.value = false
+        mutableSessionState.value = false
     }
 }

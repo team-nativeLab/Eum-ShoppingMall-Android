@@ -27,7 +27,7 @@ class DiscoveryRepositoryImpl(private val remoteDataSource: DiscoveryRemoteDataS
         remoteDataSource.getProducts(
             query.categoryId, query.query, query.brands, query.minPrice, query.maxPrice, query.certified,
             query.certifications, query.excludeSoldOut, query.sort.apiValue, query.collection, query.page, query.size,
-        ).toDomain { it.toDomain() }
+        ).toDomain { it.toDiscoveryProduct() }
     }
     override suspend fun getProductFacets(categoryId: Long?, query: String?) = call { remoteDataSource.getProductFacets(categoryId, query).toDomain() }
     override suspend fun getProductSuggestions(query: String) = call { remoteDataSource.getProductSuggestions(query).map { it.toDomain() } }

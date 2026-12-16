@@ -23,11 +23,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +69,9 @@ fun HomeRoute(
     todayProducts: List<HomeProductUiModel> = emptyList(),
     discountProducts: List<HomeProductUiModel> = emptyList(),
     bestSellerProducts: List<HomeProductUiModel> = emptyList(),
+    productsLoading: Boolean = false,
+    productsLoadFailed: Boolean = false,
+    onRetryProducts: () -> Unit = {},
     cartItemCount: Int = 0,
     selectedTab: MainNavigationTab = MainNavigationTab.Home,
     onSearchFieldClick: () -> Unit = {},
@@ -102,6 +107,9 @@ fun HomeRoute(
         bestSellerProducts = bestSellerProducts.filterByBestCategory(selectedBestCategoryId),
         categories = categories,
         bestCategories = categories.withBestProducts(bestSellerProducts),
+        productsLoading = productsLoading,
+        productsLoadFailed = productsLoadFailed,
+        onRetryProducts = onRetryProducts,
         showQuickCart = onQuickAddToCart != null,
         snackbarHostState = snackbarHostState,
         serverBanners = serverBanners,
@@ -162,6 +170,9 @@ private fun HomeScreen(
     todayProducts: List<HomeProductUiModel>,
     discountProducts: List<HomeProductUiModel>,
     bestSellerProducts: List<HomeProductUiModel>,
+    productsLoading: Boolean,
+    productsLoadFailed: Boolean,
+    onRetryProducts: () -> Unit,
     categories: List<HomeCategoryUiModel>,
     bestCategories: List<HomeCategoryUiModel>,
     showQuickCart: Boolean,
@@ -277,6 +288,27 @@ private fun HomeScreen(
                                 }
                             }
                             item { Spacer(Modifier.height(EumSpacing.x24)) }
+                            if (productsLoading) {
+                                item(key = "api-products-loading") {
+                                    Column(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        CircularProgressIndicator()
+                                    }
+                                }
+                            }
+                            if (productsLoadFailed) {
+                                item(key = "api-products-error") {
+                                    Column(
+                                        Modifier.fillMaxWidth().padding(horizontal = EumSpacing.x20),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text("상품을 불러오지 못했습니다.", style = MaterialTheme.typography.bodyMedium)
+                                        TextButton(onClick = onRetryProducts) { Text("다시 시도") }
+                                    }
+                                }
+                            }
                             if (serverBanners.isNotEmpty()) {
                                 item(key = "server-home-banners") {
                                     Column(

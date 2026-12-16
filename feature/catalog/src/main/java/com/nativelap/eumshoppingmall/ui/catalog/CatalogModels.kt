@@ -28,14 +28,19 @@ data class CatalogProductUiModel(
     val id: String,
     val name: String,
     val price: CatalogPriceUiModel,
-    val imageUrl: String? = null,
     @param:DrawableRes val imageResId: Int? = null,
+    val imageUrl: String? = null,
     val imageDescription: String? = null,
     val subtitle: String? = null,
     val ratingLabel: String? = null,
     val reviewCountLabel: String? = null,
     val badgeLabel: String? = null,
     val isSoldOut: Boolean = false,
+    val serverStatus: String? = null,
+    val serverCategoryId: Long? = null,
+    val optionRequired: Boolean? = null,
+    val defaultSkuId: Long? = null,
+    val serverCertificationCodes: Set<String> = emptySet(),
     val isFavorite: Boolean = false,
     val ratingValue: Float? = null,
     // 규격 한 줄(예: "10켤레"). 없어도 슬롯 높이는 유지된다.
@@ -150,6 +155,11 @@ data class CatalogProductListUiModel(
     val isLoading: Boolean = false,
     // 상단 제목 리소스. 카테고리 타일과 같은 라벨 리소스를 쓰며, 있으면 title보다 우선한다(F2).
     @param:StringRes val titleResId: Int? = null,
+    val loadFailed: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val loadMoreFailed: Boolean = false,
+    val hasNextPage: Boolean = false,
+    val categoryNotMapped: Boolean = false,
 )
 
 sealed interface CatalogProductListEvent {
@@ -163,6 +173,7 @@ sealed interface CatalogProductListEvent {
     data class FavoriteToggled(val productId: String) : CatalogProductListEvent
     data class QuickCartClicked(val productId: String) : CatalogProductListEvent
     data object LoadMoreClicked : CatalogProductListEvent
+    data object RetryClicked : CatalogProductListEvent
     data object FiltersResetClicked : CatalogProductListEvent
 }
 
@@ -192,6 +203,10 @@ data class CatalogSearchResultsUiModel(
     val products: List<CatalogProductUiModel> = emptyList(),
     val isListLayout: Boolean = false,
     val isLoading: Boolean = false,
+    val loadFailed: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val loadMoreFailed: Boolean = false,
+    val hasNextPage: Boolean = false,
 )
 
 sealed interface CatalogSearchResultsEvent {
@@ -209,6 +224,7 @@ sealed interface CatalogSearchResultsEvent {
     data object PopularSearchClicked : CatalogSearchResultsEvent
     data object PriceInquiryClicked : CatalogSearchResultsEvent
     data object LoadMoreClicked : CatalogSearchResultsEvent
+    data object RetryClicked : CatalogSearchResultsEvent
 }
 
 data class CatalogProductDetailUiModel(

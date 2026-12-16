@@ -216,6 +216,9 @@ fun CatalogRoute(
                     products = productUiModels,
                     isListLayout = listLayout,
                     isLoading = state.products is CatalogLoadState.Loading,
+                    loadFailed = state.products is CatalogLoadState.Error,
+                    isLoadingMore = state.isLoadingMore,
+                    hasNextPage = state.canLoadMore,
                 ),
                 selectedBottomItem = selectedTab,
                 onBottomItemSelected = onTabSelected,
@@ -257,6 +260,8 @@ fun CatalogRoute(
                         CatalogSearchResultsEvent.PriceInquiryClicked -> onInquiryClick()
 
                         CatalogSearchResultsEvent.LoadMoreClicked -> viewModel.loadMore()
+
+                        CatalogSearchResultsEvent.RetryClicked -> viewModel.retry()
                     }
                 },
             )
@@ -287,6 +292,7 @@ fun CatalogRoute(
                     products = productUiModels,
                     isListLayout = listLayout,
                     isLoading = state.products is CatalogLoadState.Loading,
+                    loadFailed = state.products is CatalogLoadState.Error,
                 ),
                 selectedBottomItem = selectedTab,
                 onBottomItemSelected = onTabSelected,
@@ -333,12 +339,13 @@ fun CatalogRoute(
                                 sort = ProductSort.Recommended,
                             )
                         }
+
+                        CatalogProductListEvent.RetryClicked -> viewModel.retry()
                     }
                 },
             )
         }
     }
-    CatalogLoadError(state.products, viewModel::retry)
     if (showFilters) {
         CatalogFiltersDialog(
             state = state,
@@ -364,11 +371,6 @@ fun CatalogRoute(
             onDismiss = { showFilters = false },
         )
     }
-}
-
-@Composable
-private fun CatalogLoadError(products: CatalogLoadState<List<DiscoveryProduct>>, onRetry: () -> Unit) {
-    if (products is CatalogLoadState.Error) CatalogRetry("상품을 불러오지 못했습니다.", onRetry)
 }
 
 @Composable

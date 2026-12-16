@@ -4,6 +4,7 @@ import com.nativelap.eumshoppingmall.core.network.ApiAuthResult
 import com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
+import com.nativelap.eumshoppingmall.core.session.SessionTokens
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -32,6 +33,18 @@ private class FakeSecureTokenStore(
     private var access: String?,
     private var refresh: String?,
 ) : SecureTokenStore {
+    override fun hasValidSession(): Boolean = hasSession.value
+    override suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: SessionTokens): Boolean {
+        if (refreshToken() != expectedRefreshToken) return false
+        saveSession(tokens)
+        return true
+    }
+    override suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean {
+        if (refreshToken() != expectedRefreshToken) return false
+        clear()
+        return true
+    }
+
     private val mutableHasSession = MutableStateFlow(access != null)
     override val hasSession: StateFlow<Boolean> = mutableHasSession
     override fun publishSessionState(isActive: Boolean) {
@@ -43,6 +56,7 @@ private class FakeSecureTokenStore(
         access = token
         mutableHasSession.value = true
     }
+    override suspend fun saveSession(tokens: SessionTokens) = saveTokens(tokens.accessToken, tokens.refreshToken)
     override suspend fun saveTokens(accessToken: String, refreshToken: String) {
         access = accessToken
         refresh = refreshToken

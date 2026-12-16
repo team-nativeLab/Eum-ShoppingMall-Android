@@ -23,7 +23,9 @@ import com.nativelap.eumshoppingmall.core.network.auth.ApiTokenPair
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionTokens
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -91,6 +93,45 @@ class AuthRepositoryImplTest {
     }
 
     @Test
+    fun logoutWaitsForRefreshEvenBeyondRemoteTimeout() = runBlocking {
+        val store = FakeSecureTokenStore()
+        store.saveTokens("old-access", "old-refresh")
+        val started = CompletableDeferred<Unit>()
+        val finish = CompletableDeferred<ApiTokenPair>()
+        val coordinator = TokenRefreshCoordinator(store) {
+            started.complete(Unit)
+            finish.await()
+        }
+        val repository = AuthRepositoryImpl(FakeAuthRemoteDataSource(), coordinator, logoutRevokeTimeoutMillis = 10)
+        val refresh = async { coordinator.refreshAfterUnauthorized("old-access") }
+        started.await()
+        val logout = async { repository.logout() }
+        delay(50)
+        assertEquals(false, logout.isCompleted)
+        finish.complete(ApiTokenPair("rotated-access", 900, "rotated-refresh", 3600))
+        refresh.await()
+        logout.await()
+        assertEquals(false, store.hasSession.value)
+        assertEquals(null, store.refreshToken())
+    }
+
+    @Test
+    fun remoteRevokeTimeoutStillLeavesLocalSessionCleared() = runBlocking {
+        val remote = FakeAuthRemoteDataSource().apply {
+            finishLogout = CompletableDeferred()
+        }
+        val store = FakeSecureTokenStore()
+        store.saveTokens("access", "refresh")
+        val repository = AuthRepositoryImpl(remote, TokenRefreshCoordinator(store) { error("unused") }, logoutRevokeTimeoutMillis = 10)
+
+        val failure = runCatching { repository.logout() }.exceptionOrNull()
+
+        assertTrue(failure is kotlinx.coroutines.TimeoutCancellationException)
+        assertEquals(false, store.hasSession.value)
+        assertEquals(null, store.refreshToken())
+    }
+
+    @Test
     fun cancellingLogoutCallerDoesNotCancelRemoteRevoke() = runBlocking {
         val remote = FakeAuthRemoteDataSource()
         remote.logoutStarted = CompletableDeferred()
@@ -130,7 +171,7 @@ private class FakeAuthRemoteDataSource : AuthRemoteDataSource {
     override suspend fun confirmPasswordReset(request: ApiPasswordResetConfirmRequest) = Unit
     override suspend fun legalDocument(type: String) = ApiLegalDocument(type, "1", "title", "today", "body")
     override suspend fun updateMarketingConsent(request: ApiMarketingConsentRequest) = ApiMarketingConsentResponse(request.agreed, "today")
-    override suspend fun logout(request: ApiRefreshRequest) {
+    override suspend fun logout(request: ApiRefreshRequest, accessToken: String) {
         logoutCalls += 1
         logoutStarted?.complete(Unit)
         finishLogout?.await()
@@ -138,6 +179,18 @@ private class FakeAuthRemoteDataSource : AuthRemoteDataSource {
 }
 
 private class FakeSecureTokenStore : SecureTokenStore {
+    override fun hasValidSession(): Boolean = hasSession.value
+    override suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: SessionTokens): Boolean {
+        if (refreshToken() != expectedRefreshToken) return false
+        saveSession(tokens)
+        return true
+    }
+    override suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean {
+        if (refreshToken() != expectedRefreshToken) return false
+        clear()
+        return true
+    }
+
     private val hasActiveSession = MutableStateFlow(false)
     var access: String? = null
         private set
