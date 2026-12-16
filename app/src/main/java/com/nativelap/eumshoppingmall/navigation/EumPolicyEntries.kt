@@ -6,6 +6,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.domain.auth.LegalDocumentType
+import com.nativelap.eumshoppingmall.feature.auth.LegalDocumentScreen
 import com.nativelap.eumshoppingmall.ui.account.view.AccountSettingsRoute
 import com.nativelap.eumshoppingmall.ui.policy.PolicyUnavailableRoute
 import com.nativelap.eumshoppingmall.ui.policy.UsageGuideRoute
@@ -15,18 +17,10 @@ import com.nativelap.eumshoppingmall.ui.support.NotificationRoute
 internal fun EntryProviderScope<NavKey>.addPolicyEntries(context: EumEntryContext) {
     val navigator = context.navigator
     entry<EumDestination.Terms> {
-        PolicyUnavailableRoute(
-            titleRes = R.string.policy_terms_title,
-            noticeRes = R.string.policy_terms_unavailable,
-            onBackClick = { navigator.goBack() },
-        )
+        LegalDocumentScreen(type = LegalDocumentType.Terms, onClose = { navigator.goBack() })
     }
     entry<EumDestination.PrivacyPolicy> {
-        PolicyUnavailableRoute(
-            titleRes = R.string.policy_privacy_title,
-            noticeRes = R.string.policy_privacy_unavailable,
-            onBackClick = { navigator.goBack() },
-        )
+        LegalDocumentScreen(type = LegalDocumentType.Privacy, onClose = { navigator.goBack() })
     }
     entry<EumDestination.UsageGuide> {
         UsageGuideRoute(onBackClick = { navigator.goBack() })
@@ -60,6 +54,8 @@ internal fun EntryProviderScope<NavKey>.addPolicyEntries(context: EumEntryContex
                 destination != null
             },
             onUnavailableAction = context.onUnavailableAction,
+            onMarketingConsentWithdraw = context.onMarketingConsentWithdraw,
+            onLogout = context.onLogout,
         )
     }
 }

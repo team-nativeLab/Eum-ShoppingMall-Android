@@ -1,6 +1,6 @@
 # Eum ShoppingMall Android
 
-이음산업건설 쇼핑몰의 상품 탐색, 장바구니, 주문 흐름을 제공하는 Kotlin·Jetpack Compose Android 앱입니다. 건설 자재 구매 담당자(B2B)와 일반 소비자(B2C)를 위한 화면 프로토타입이며, 실제 서비스 연동은 아직 포함하지 않습니다.
+이음산업건설 쇼핑몰의 상품 탐색과 구매 흐름을 제공하는 Kotlin·Jetpack Compose Android 앱입니다. 건설 자재 구매 담당자(B2B)와 일반 소비자(B2C)를 위한 화면을 제공하며, 현재 계정 인증 기능은 앱 API에 연결되어 있습니다.
 
 ## 프로젝트 현황
 
@@ -8,9 +8,12 @@
 - 화면 흐름에는 홈, 카테고리, 상품 목록·상세, 검색·검색 결과·빈 결과, 브랜드, 장바구니, 로그인, 주문·결제·주문 상세, 마이페이지 및 고객 지원이 포함됩니다.
 - 하단의 홈·카테고리·검색·장바구니·마이 탭은 각각 back stack을 유지합니다. 흐름 상세는 [`docs/APP_FLOW.md`](docs/APP_FLOW.md)에 있습니다.
 - 장바구니 항목은 Preferences DataStore에 로컬로 저장됩니다. 서버와 동기화되지는 않습니다.
-- Debug 빌드는 화면 흐름 확인용 샘플 데이터를 사용하며 로그인은 mock입니다. Release 빌드는 빈 화면 데이터 제공자를 사용합니다. 실제 계정 인증, 결제, 주문 저장 및 1:1 문의 접수는 연결되지 않았습니다.
-- 햄버거 버튼은 5개 탭 루트의 왼쪽에 있고, 왼쪽에서 슬라이드 인하는 사이드바에서 베스트·추천·할인 목록, 찜 목록, 공지, 고객센터·FAQ, 이용안내·약관, 알림, 설정으로 이동합니다. 알림과 설정은 서버 연동 전이라 빈 상태·"준비 중" 고지로 열립니다.
-- 회원가입은 이메일·이름, 비밀번호, 휴대폰 인증, 약관 동의의 4단계로 진행하며, 앱 로고는 "안전맛집"으로 통일되어 있습니다.
+- Debug 빌드는 화면 흐름 확인용 샘플 상품 데이터를 사용하며 Release 빌드는 빈 화면 데이터 제공자를 사용합니다. 상품·장바구니 외의 상거래 서버 기능(결제, 주문 저장, 1:1 문의 접수)은 연결되지 않았습니다.
+- 로그인, 카카오·Google 소셜 로그인, 이메일 인증·가입, 이메일 찾기, 이메일 인증번호를 통한 비밀번호 재설정, 서버 약관 조회가 앱 API에 연결되어 있습니다. Debug API 주소는 개발·테스트 서버입니다(출처: 사용자 답변, 2026-12-15). Release 빌드는 별도 API 주소가 필수이며, 운영 API 주소는 아직 제공되지 않았습니다(출처: 사용자 답변, 2026-12-15).
+- 세션 토큰은 `:core:session`의 Android Keystore 기반 저장소에 보관합니다. Refresh token 갱신은 `:core:network`에서 직렬화하고, 로그아웃 API 요청은 인증 Repository 경로를 통해 처리합니다. 휴대폰 번호는 가입 시 선택 입력이며 휴대폰 인증은 제공하지 않습니다.
+- 카카오·Google 로그인은 `local.properties`의 설정값을 사용합니다. 설정값이 비어 있는 공급자의 로그인 버튼은 비활성화됩니다. 제공자 콘솔 등록 및 서버 측 설정은 별도로 확인해야 합니다.
+- 햄버거 버튼은 5개 탭 루트의 왼쪽에 있고, 왼쪽에서 슬라이드 인하는 사이드바에서 베스트·추천·할인 목록, 찜 목록, 공지, 고객센터·FAQ, 이용안내·약관, 알림, 설정으로 이동합니다. 알림과 설정의 나머지 서버 기능은 준비 중이며, 설정 화면의 마케팅 수신 동의 철회는 앱 API에 연결되어 있습니다.
+- 회원가입은 이메일 인증번호 확인 후 이메일·이름·비밀번호와 필수 약관 동의를 제출합니다. 휴대폰 번호와 마케팅 수신 동의는 선택 입력이며, 앱 로고는 "안전맛집"으로 통일되어 있습니다.
 - 가격이 표시되지 않는 상품은 상품 상세·옵션 시트·검색 결과 없음·장바구니에서 상품명을 채운 1:1 문의 작성 화면으로 연결됩니다.
 - Debug 화면 갤러리에는 A-01~A-57(A-15·A-25 제외)의 Preview fixture가 있습니다. Fixture 제공 여부는 production 화면 연결이나 시각 검증 완료를 뜻하지 않습니다.
 - `docs/FIGMA_APP_RESPONSIVE_AUDIT.md`에는 320dp·390dp·800dp 및 큰 글자 배율의 Preview·캡처 근거가 있습니다. 캡처가 있는 상태도 전체 Figma pixel 비교 완료를 뜻하지 않으며, 일부 overlay 캡처와 110개 node의 런타임 전수 검증은 미완료입니다.
@@ -22,7 +25,7 @@
 
 | 항목 | 설정 |
 |---|---|
-| 모듈 | `:app` |
+| 모듈 | `:app`, `:feature:auth`, `:feature:startup`, `:core:network`, `:core:data`, `:core:domain`, `:core:model`, `:core:session` |
 | UI | Kotlin, Jetpack Compose, Material 3 |
 | Navigation | AndroidX Navigation 3 |
 | 로컬 저장소 | Preferences DataStore (장바구니) |
@@ -43,14 +46,33 @@ Android SDK 37과 JDK 21이 필요합니다. Gradle daemon은 `gradle/gradle-dae
 ./gradlew :app:assembleDebug
 ```
 
+### 인증·소셜 로그인 설정
+
+프로젝트 루트 `local.properties`에 제공자 공개 설정을 넣습니다. 실제 값은 저장소에 커밋하지 않습니다.
+
+```properties
+kakao.native.app.key=YOUR_KAKAO_NATIVE_APP_KEY
+google.web.client.id=YOUR_GOOGLE_WEB_CLIENT_ID
+```
+
+두 값이 비어 있으면 해당 소셜 로그인 버튼은 사용할 수 없습니다. OAuth 제공자 콘솔의 앱·서명 등록 및 백엔드 설정 상태는 별도로 확인해야 합니다.
+
+Debug는 개발·테스트 API 주소를 사용합니다. Release는 Gradle property `releaseApiBaseUrl`로 별도 API base URL을 전달해야 하며, HTTPS·host·끝의 `/`가 필요합니다. 사용자 인증 정보, query, fragment는 허용하지 않습니다. 값이 없거나 형식이 올바르지 않으면 Release 빌드가 실패합니다. 현재 운영 URL은 제공되지 않았으므로 Release 빌드에는 주소를 전달하기 전까지 사용할 수 없습니다.
+
+CI에서는 `ORG_GRADLE_PROJECT_releaseApiBaseUrl` 환경 변수 또는 `-PreleaseApiBaseUrl=...` 옵션으로 값을 전달합니다. 예를 들어 CI 환경 변수 설정 후 다음 명령을 실행합니다.
+
+```bash
+./gradlew :app:bundleRelease
+```
+
 ## 빌드 및 테스트
 
 ```bash
 # Debug 앱 빌드
 ./gradlew :app:assembleDebug
 
-# 로컬 단위 테스트
-./gradlew :app:testDebugUnitTest
+# 앱·인증·인증 데이터/네트워크 단위 테스트
+./gradlew :app:testDebugUnitTest :feature:auth:testDebugUnitTest :core:data:testDebugUnitTest :core:network:testDebugUnitTest
 
 # Android Lint
 ./gradlew :app:lintDebug
@@ -88,7 +110,7 @@ adb shell am start -n com.nativelap.eumshoppingmall/.debuggallery.ScreenGalleryA
 - UI 문구는 주로 `app/src/main/res/values/strings.xml`에 있으며 일부 화면 문구는 코드에 남아 있습니다. Debug 앱에서는 샘플 상품·가격·사용자 데이터를 표시하며 실제 서비스 데이터와 구분해야 합니다.
 - `app/src/main/res/drawable/`에는 `ic_*.xml` VectorDrawable 리소스 107개가 있으며 런처 아이콘 2개를 포함합니다. 원본 노드명 대응표는 `app/src/main/assets/figma_icon_map.csv`에 있고, CSV는 header를 포함해 103줄입니다.
 - Figma 앱 페이지 이미지 7종은 `drawable-nodpi/figma_*.png`에 원본 픽셀로 보관합니다.
-- Compose 기반 확인 명령: `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest`
+- 인증 관련 확인 명령: `./gradlew :feature:auth:compileDebugKotlin :feature:auth:testDebugUnitTest :core:data:testDebugUnitTest :core:network:testDebugUnitTest`
 
 ## CI와 개발 스킬
 
@@ -101,22 +123,18 @@ adb shell am start -n com.nativelap.eumshoppingmall/.debuggallery.ScreenGalleryA
 
 ```text
 EumShoppingMall/
-├── app/
-│   └── src/
-│       ├── main/
-│       │   ├── java/com/nativelap/eumshoppingmall/
-│       │   │   ├── MainActivity.kt # 앱 진입점과 앱 상태 연결
-│       │   │   ├── data/local/      # 장바구니 DataStore
-│       │   │   ├── navigation/     # 목적지와 Navigation 3 화면 흐름
-│       │   │   └── ui/              # 기능별 Compose Route·Screen·ViewModel
-│       │   └── res/                # Android 리소스
-│       ├── debug/                  # 샘플 데이터 제공자·화면 갤러리
-│       ├── release/                # 빈 화면 데이터 제공자
-│       ├── test/                   # 로컬 단위 테스트
-│       └── androidTest/            # Android 계측 테스트
-├── gradle/libs.versions.toml       # 라이브러리 및 플러그인 버전 카탈로그
-├── docs/APP_FLOW.md                 # 앱 화면 흐름과 Navigation 3 설명
-├── build.gradle.kts
+├── app/                    # 앱 진입점, Navigation 3, 세션 기반 화면 조립
+├── feature/
+│   ├── auth/               # 인증 화면과 ViewModel
+│   └── startup/            # 앱 시작 및 세션 복원 흐름
+├── core/
+│   ├── network/            # Retrofit API 계약, 네트워크·토큰 갱신
+│   ├── data/               # 원격 데이터 소스와 Repository 구현
+│   ├── domain/             # Repository 계약과 UseCase
+│   ├── model/              # 공통 모델
+│   └── session/            # Keystore 기반 세션 토큰 저장
+├── docs/                   # 제품 의도 브리프와 화면 흐름 문서
+├── gradle/libs.versions.toml
 └── settings.gradle.kts
 ```
 

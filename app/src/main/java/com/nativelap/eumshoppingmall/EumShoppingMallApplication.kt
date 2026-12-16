@@ -1,41 +1,43 @@
 package com.nativelap.eumshoppingmall
 
 import android.app.Application
-import com.kakao.sdk.common.KakaoSdk
 import com.nativelap.eumshoppingmall.core.data.dataModule
 import com.nativelap.eumshoppingmall.core.network.networkModule
-import com.nativelap.eumshoppingmall.core.session.AndroidSecureTokenStore
-import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
-import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
-import com.nativelap.eumshoppingmall.core.session.SessionRefreshHandler
-import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
+import com.nativelap.eumshoppingmall.core.session.sessionModule
 import com.nativelap.eumshoppingmall.feature.account.accountModule
+import com.nativelap.eumshoppingmall.feature.auth.authModule
+import com.nativelap.eumshoppingmall.feature.auth.initializeAuthSdk
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
 import com.nativelap.eumshoppingmall.core.network.BuildConfig as NetworkBuildConfig
 
 class EumShoppingMallApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        if (BuildConfig.KAKAO_NATIVE_APP_KEY.isNotBlank()) {
-            KakaoSdk.init(this, BuildConfig.KAKAO_NATIVE_APP_KEY)
-        }
+        initializeAuthSdk(this, BuildConfig.KAKAO_NATIVE_APP_KEY)
         startKoin {
             androidContext(this@EumShoppingMallApplication)
             modules(
                 networkModule(BuildConfig.API_BASE_URL, NetworkBuildConfig.ENABLE_NETWORK_LOGGING),
                 dataModule,
                 startupModule,
+                sessionModule,
                 accountModule,
-                org.koin.dsl.module {
-                    single { AndroidSecureTokenStore(get()) }
-                    single { SessionExpiredEventBus() }
-                    single<SecureTokenStore> { get<AndroidSecureTokenStore>() }
-                    single<SessionTokenProvider> { get<AndroidSecureTokenStore>() }
-                    single<SessionRefreshHandler> { SessionRefreshHandler { get<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository>().refreshSession() } }
+                authModule,
+                module {
+                    single<CoroutineScope>(named(PROCESS_SCOPE)) {
+                        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                    }
                 },
             )
         }
     }
 }
+
+const val PROCESS_SCOPE = "processScope"

@@ -1,0 +1,147 @@
+package com.nativelap.eumshoppingmall.core.network
+
+import com.nativelap.eumshoppingmall.core.network.auth.ApiTokenPair
+import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
+import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
+import com.nativelap.eumshoppingmall.core.session.SessionTokens
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class TokenRefreshCoordinator(
+    private val tokenStore: SecureTokenStore,
+    private val refresh: suspend (String) -> ApiTokenPair,
+    private val sessionExpiredEvents: SessionExpiredEventBus? = null,
+    private val nowEpochMillis: () -> Long = System::currentTimeMillis,
+) : SessionTokenSnapshotProvider {
+    constructor(
+        tokenStore: SecureTokenStore,
+        refresh: suspend (String) -> ApiTokenPair,
+    ) : this(tokenStore, refresh, null)
+
+    private val mutex = Mutex()
+
+    @Volatile
+    private var publishedSession = SessionTokenSnapshot(tokenStore.accessToken(), 0)
+
+    override fun sessionSnapshot(): SessionTokenSnapshot = publishedSession
+
+    override fun accessToken(): String? = publishedSession.accessToken
+
+    suspend fun refreshAfterUnauthorized(
+        failedAccessToken: String,
+        requestEpoch: Long = publishedSession.epoch,
+    ): String? = mutex.withLock {
+        val currentSession = publishedSession
+        if (requestEpoch != currentSession.epoch) return null
+        val currentAccessToken = currentSession.accessToken ?: return null
+        if (currentAccessToken != failedAccessToken) return currentAccessToken
+        refreshCurrentSession()
+    }
+
+    suspend fun saveTokens(tokens: ApiTokenPair) = mutex.withLock {
+        tokenStore.saveSession(tokens.toSessionTokens(nowEpochMillis()))
+        publishNewSession(tokens.accessToken)
+    }
+
+    suspend fun restoreSession(): Boolean = mutex.withLock { refreshCurrentSession() != null }
+
+    suspend fun logout(revoke: suspend (String) -> Unit) {
+        var clearFailure: Exception? = null
+        val refreshToken = mutex.withLock {
+            val pendingRefreshToken = tokenStore.refreshToken()
+            publishNewSession(null)
+            try {
+                tokenStore.clear()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                clearFailure = failure
+            }
+            pendingRefreshToken
+        }
+
+        var revokeFailure: Exception? = null
+        try {
+            if (refreshToken != null) revoke(refreshToken)
+        } catch (cancelled: CancellationException) {
+            clearFailure?.let(cancelled::addSuppressed)
+            throw cancelled
+        } catch (failure: Exception) {
+            revokeFailure = failure
+        }
+
+        when {
+            clearFailure != null && revokeFailure != null -> {
+                clearFailure!!.addSuppressed(revokeFailure!!)
+                throw clearFailure!!
+            }
+
+            clearFailure != null -> throw clearFailure!!
+
+            revokeFailure != null -> throw revokeFailure!!
+        }
+    }
+
+    suspend fun expireSession() {
+        mutex.withLock {
+            clearSessionLocked()
+        }
+    }
+
+    private suspend fun refreshCurrentSession(): String? {
+        val sessionAtRefreshStart = publishedSession
+        val refreshToken = tokenStore.refreshToken() ?: return clearSessionLocked()
+        return try {
+            val rotatedTokens = refresh(refreshToken)
+            tokenStore.saveSession(rotatedTokens.toSessionTokens(nowEpochMillis()))
+            publishRotatedAccessToken(rotatedTokens.accessToken, sessionAtRefreshStart.epoch)
+            rotatedTokens.accessToken
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            clearSessionLocked()
+        }
+    }
+
+    private suspend fun clearSessionLocked(): String? {
+        try {
+            tokenStore.clear()
+        } finally {
+            publishNewSession(null)
+            sessionExpiredEvents?.emit()
+        }
+        return null
+    }
+
+    private fun publishNewSession(accessToken: String?) {
+        val nextEpoch = publishedSession.epoch + 1
+        publishedSession = SessionTokenSnapshot(accessToken, nextEpoch)
+        tokenStore.publishSessionState(accessToken != null)
+    }
+
+    private fun publishRotatedAccessToken(accessToken: String, epoch: Long) {
+        publishedSession = SessionTokenSnapshot(accessToken, epoch)
+        tokenStore.publishSessionState(true)
+    }
+}
+
+private fun ApiTokenPair.toSessionTokens(nowEpochMillis: Long): SessionTokens = SessionTokens(
+    accessToken = accessToken,
+    accessTokenExpiresAtEpochMillis = tokenExpiryEpochMillis(nowEpochMillis, expiresIn),
+    refreshToken = refreshToken,
+    refreshTokenExpiresAtEpochMillis = tokenExpiryEpochMillis(nowEpochMillis, refreshTokenExpiresIn),
+)
+
+private fun tokenExpiryEpochMillis(nowEpochMillis: Long, expiresInSeconds: Long): Long {
+    require(expiresInSeconds > 0) { "Token expiry must be a positive number of seconds" }
+    return Math.addExact(nowEpochMillis, Math.multiplyExact(expiresInSeconds, 1_000L))
+}
+
+internal interface SessionTokenSnapshotProvider : com.nativelap.eumshoppingmall.core.session.SessionTokenProvider {
+    fun sessionSnapshot(): SessionTokenSnapshot
+}
+
+data class SessionTokenSnapshot(val accessToken: String?, val epoch: Long)
+
+internal data class RequestSessionEpoch(val value: Long)

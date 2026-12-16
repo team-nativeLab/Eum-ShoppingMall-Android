@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.nio.ByteBuffer
 import java.security.KeyStore
 import java.util.concurrent.atomic.AtomicReference
@@ -16,6 +18,14 @@ import javax.crypto.spec.GCMParameterSpec
 class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
     private val preferences = context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val current = AtomicReference<SessionTokens?>(readTokens())
+    private val mutableHasSession = MutableStateFlow(hasValidSession())
+
+    override val hasSession: StateFlow<Boolean> = mutableHasSession
+
+    override fun publishSessionState(isActive: Boolean) {
+        mutableHasSession.value = isActive
+        if (!isActive) current.set(null)
+    }
 
     override fun accessToken(): String? = current.get()?.takeIf { it.refreshTokenExpiresAtEpochMillis > System.currentTimeMillis() }?.accessToken
 
@@ -43,12 +53,19 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
         val packed = ByteBuffer.allocate(cipher.iv.size + encrypted.size).put(cipher.iv).put(encrypted).array()
         check(preferences.edit().putString(TOKEN_BUNDLE, Base64.encodeToString(packed, Base64.NO_WRAP)).commit())
         current.set(tokens)
+        mutableHasSession.value = true
         bytes.fill(0)
+    }
+
+    override suspend fun saveTokens(accessToken: String, refreshToken: String) {
+        val expiry = Long.MAX_VALUE
+        saveSession(SessionTokens(accessToken, expiry, refreshToken, expiry))
     }
 
     override suspend fun clear() {
         preferences.edit().remove(TOKEN_BUNDLE).commit()
         current.set(null)
+        mutableHasSession.value = false
     }
 
     private fun readTokens(): SessionTokens? = runCatching {

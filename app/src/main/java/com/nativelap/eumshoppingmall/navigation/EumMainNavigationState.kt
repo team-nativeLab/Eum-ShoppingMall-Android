@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -84,7 +85,10 @@ fun EumMainNavigationState.rememberNavEntries(
     entryProvider: (NavKey) -> NavEntry<NavKey>,
 ): List<NavEntry<NavKey>> {
     val saveableStateDecorator = rememberSaveableStateHolderNavEntryDecorator<NavKey>()
-    val entryDecorators = remember(saveableStateDecorator) { listOf(saveableStateDecorator) }
+    val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<NavKey>()
+    val entryDecorators = remember(saveableStateDecorator, viewModelStoreDecorator) {
+        listOf(saveableStateDecorator, viewModelStoreDecorator)
+    }
     val entriesByTab = backStacks.mapValues { (tab, backStack) ->
         key(tab) {
             // 같은 목적지(예: 같은 상품 상세)가 여러 탭에 있어도 저장 상태가 섞이지 않도록 탭 이름을 contentKey에 붙인다.

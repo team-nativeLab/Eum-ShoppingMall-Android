@@ -4,6 +4,7 @@ import com.nativelap.eumshoppingmall.core.domain.AppAuthRepository
 import com.nativelap.eumshoppingmall.core.domain.AuthResult
 import com.nativelap.eumshoppingmall.core.network.ApiAuthResult
 import com.nativelap.eumshoppingmall.core.network.ApiSocialSignupRequest
+import com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
 import com.nativelap.eumshoppingmall.core.session.SessionTokens
@@ -15,6 +16,7 @@ class AppAuthRepositoryImpl(
     private val remote: AppAuthRemoteDataSource,
     private val tokenStore: SecureTokenStore,
     private val sessionExpiredEvents: SessionExpiredEventBus,
+    private val sessionCoordinator: TokenRefreshCoordinator,
 ) : AppAuthRepository {
     private val sessionMutex = Mutex()
 
@@ -74,19 +76,26 @@ class AppAuthRepositoryImpl(
         }
     }
 
-    override suspend fun clearSession() = sessionMutex.withLock { tokenStore.clear() }
+    override suspend fun clearSession() = sessionMutex.withLock { sessionCoordinator.expireSession() }
 
     private suspend fun ApiAuthResult.toDomainAndSave(): AuthResult {
         if (signupRequired) return AuthResult.SignupRequired(requireNotNull(signupToken), name, email, provider)
         val now = System.currentTimeMillis()
+        val accessTokenExpiresAt = tokenExpiryEpochMillis(now, requireNotNull(expiresIn))
+        val refreshTokenExpiresAt = tokenExpiryEpochMillis(now, requireNotNull(refreshTokenExpiresIn))
         tokenStore.saveSession(
             SessionTokens(
                 accessToken = requireNotNull(accessToken),
-                accessTokenExpiresAtEpochMillis = now + requireNotNull(expiresIn) * 1_000,
+                accessTokenExpiresAtEpochMillis = accessTokenExpiresAt,
                 refreshToken = requireNotNull(refreshToken),
-                refreshTokenExpiresAtEpochMillis = now + requireNotNull(refreshTokenExpiresIn) * 1_000,
+                refreshTokenExpiresAtEpochMillis = refreshTokenExpiresAt,
             ),
         )
         return AuthResult.Authenticated
     }
+}
+
+private fun tokenExpiryEpochMillis(nowEpochMillis: Long, expiresInSeconds: Long): Long {
+    require(expiresInSeconds > 0)
+    return Math.addExact(nowEpochMillis, Math.multiplyExact(expiresInSeconds, 1_000L))
 }

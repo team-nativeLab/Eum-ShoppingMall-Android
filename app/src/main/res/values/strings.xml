@@ -758,12 +758,13 @@
     <string name="settings_logout_confirm">로그아웃하시겠습니까?</string>
     <string name="settings_marketing_app">앱 푸시</string>
     <string name="settings_marketing_consent">마케팅 정보 수신</string>
-    <string name="settings_marketing_description">마케팅 정보 수신 설정은 준비 중입니다.</string>
+    <string name="settings_marketing_description">현재 동의 상태 조회는 지원하지 않습니다. 아래에서 서버에 저장된 마케팅 동의를 철회할 수 있습니다.</string>
     <string name="settings_marketing_email">이메일</string>
     <string name="settings_marketing_night">야간 혜택 알림 (21시~8시)</string>
     <string name="settings_marketing_night_description">마케팅 앱 푸시를 켜야 받을 수 있습니다.</string>
     <string name="settings_marketing_sms">문자(SMS)</string>
-    <string name="settings_marketing_updated">수신 설정이 변경되었습니다.</string>
+    <string name="settings_marketing_updated">마케팅 수신 동의를 철회했습니다.</string>
+    <string name="settings_marketing_update_failed">마케팅 수신 동의를 철회하지 못했습니다. 다시 시도해 주세요.</string>
     <string name="settings_notification_group">알림</string>
     <string name="settings_open_source">오픈소스 라이선스</string>
     <string name="settings_order_push_description">주문·배송, 문의 답변 알림</string>

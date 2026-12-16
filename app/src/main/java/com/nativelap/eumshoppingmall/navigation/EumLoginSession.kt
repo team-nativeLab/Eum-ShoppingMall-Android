@@ -15,16 +15,23 @@ import androidx.compose.runtime.remember
 class EumLoginSession(
     private val isLoggedInState: MutableState<Boolean>,
 ) {
+    private var authenticationChanged = false
     val isLoggedIn: Boolean
         get() = isLoggedInState.value
 
     // 인증이 성공한 직후에만 호출한다.
     fun markLoggedIn() {
+        authenticationChanged = true
         isLoggedInState.value = true
     }
 
     fun markLoggedOut() {
+        authenticationChanged = true
         isLoggedInState.value = false
+    }
+
+    fun restoreSession(restored: Boolean) {
+        if (!authenticationChanged) isLoggedInState.value = restored
     }
 }
 

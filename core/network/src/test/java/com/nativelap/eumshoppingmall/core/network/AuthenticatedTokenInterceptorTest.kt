@@ -33,6 +33,35 @@ class AuthenticatedTokenInterceptorTest {
     }
 
     @Test
+    fun configuredReleaseOriginReceivesProviderToken() {
+        val result = executeWithStubbedNetwork(
+            configuredOrigin = "https://release-api.example.invalid/",
+            requestUrl = "https://release-api.example.invalid/api/v1/account",
+            existingAuthorization = null,
+            tokenProvider = SessionTokenProvider { "session-token" },
+        )
+
+        assertEquals("Bearer session-token", result.authorization)
+    }
+
+    @Test
+    fun allowedOriginCapturesSessionEpochAsRequestTag() {
+        val provider = object : SessionTokenSnapshotProvider {
+            override fun accessToken() = "session-token"
+            override fun sessionSnapshot() = SessionTokenSnapshot("session-token", 42)
+        }
+
+        val observedRequest = executeWithStubbedNetwork(
+            requestUrl = "https://eum.https.gsmsv.site:443/api/v1/orders",
+            existingAuthorization = null,
+            tokenProvider = provider,
+        )
+
+        assertEquals("Bearer session-token", observedRequest.authorization)
+        assertEquals(RequestSessionEpoch(42), observedRequest.sessionEpoch)
+    }
+
+    @Test
     fun invalidSchemeDoesNotReadTokenAndRemovesExistingAuthorization() {
         assertRejectedRequest("http://eum.https.gsmsv.site/api/v1/orders")
     }
@@ -65,6 +94,7 @@ class AuthenticatedTokenInterceptorTest {
     }
 
     private fun executeWithStubbedNetwork(
+        configuredOrigin: String = "https://eum.https.gsmsv.site/",
         requestUrl: String,
         existingAuthorization: String?,
         tokenProvider: SessionTokenProvider,
@@ -83,7 +113,7 @@ class AuthenticatedTokenInterceptorTest {
         val client = OkHttpClient.Builder()
             .addInterceptor(
                 AuthenticatedTokenInterceptor(
-                    configuredOrigin = "https://eum.https.gsmsv.site/".toHttpUrl(),
+                    configuredOrigin = configuredOrigin.toHttpUrl(),
                     tokenProvider = tokenProvider,
                 ),
             )
@@ -97,8 +127,14 @@ class AuthenticatedTokenInterceptorTest {
         }
 
         val request = requireNotNull(observedRequest)
-        return ObservedRequest(request.header("Authorization"))
+        return ObservedRequest(
+            authorization = request.header("Authorization"),
+            sessionEpoch = request.tag(RequestSessionEpoch::class.java),
+        )
     }
 
-    private data class ObservedRequest(val authorization: String?)
+    private data class ObservedRequest(
+        val authorization: String?,
+        val sessionEpoch: RequestSessionEpoch?,
+    )
 }
