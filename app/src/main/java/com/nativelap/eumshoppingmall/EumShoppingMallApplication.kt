@@ -10,6 +10,9 @@ import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
 import com.nativelap.eumshoppingmall.core.session.SessionRefreshHandler
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
 import com.nativelap.eumshoppingmall.feature.account.accountModule
+import com.nativelap.eumshoppingmall.feature.catalog.catalogModule
+import com.nativelap.eumshoppingmall.feature.events.eventsModule
+import com.nativelap.eumshoppingmall.feature.home.homeModule
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -27,6 +30,9 @@ class EumShoppingMallApplication : Application() {
                 networkModule(BuildConfig.API_BASE_URL, NetworkBuildConfig.ENABLE_NETWORK_LOGGING),
                 dataModule,
                 startupModule,
+                homeModule,
+                catalogModule,
+                eventsModule,
                 accountModule,
                 org.koin.dsl.module {
                     single { AndroidSecureTokenStore(get()) }

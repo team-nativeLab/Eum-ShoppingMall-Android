@@ -89,9 +89,9 @@ class CatalogProductSlotsTest {
     }
 
     @Test
-    fun missingCurrentLabelFallsBackToUndisclosed() {
+    fun missingCurrentLabelFallsBackToUnknown() {
         assertEquals(
-            CatalogPriceKind.Undisclosed,
+            CatalogPriceKind.Unknown,
             resolveCatalogPriceSlot(
                 currentLabel = " ",
                 originalLabel = null,

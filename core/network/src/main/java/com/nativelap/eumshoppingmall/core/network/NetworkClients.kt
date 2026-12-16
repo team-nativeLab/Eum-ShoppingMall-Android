@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.core.network
 
+import android.util.Log
 import com.nativelap.eumshoppingmall.core.session.SessionRefreshHandler
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
 import kotlinx.coroutines.runBlocking
@@ -27,7 +28,14 @@ object NetworkClients {
         .configureTimeouts(connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis)
         .apply {
             if (enableLogging) {
-                addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+                addInterceptor(
+                    HttpLoggingInterceptor { message ->
+                        val redactedMessage = message.replace(Regex("https?://\\S+")) { match ->
+                            match.value.substringBefore('?') + if ('?' in match.value) "?[REDACTED]" else ""
+                        }
+                        Log.d("EumNetwork", redactedMessage)
+                    }.apply { level = HttpLoggingInterceptor.Level.BASIC },
+                )
             }
         }
         .build()
@@ -114,13 +122,14 @@ class AuthenticatedRetrofitFactory(
     )
 }
 
-private class SessionTokenAuthenticator(
+internal class SessionTokenAuthenticator(
     private val tokenProvider: SessionTokenProvider,
     private val refreshHandler: SessionRefreshHandler,
 ) : Authenticator {
     private val lock = Any()
 
     override fun authenticate(route: Route?, response: okhttp3.Response): okhttp3.Request? {
+        if (response.authenticationRetryCount() >= MAX_AUTHENTICATION_RETRIES) return null
         if (response.request.url.encodedPath.contains("/app/auth/")) return null
         val failedToken = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
         tokenProvider.accessToken()?.takeIf { it != failedToken }?.let { return response.request.newBuilder().header("Authorization", "Bearer $it").build() }
@@ -139,5 +148,20 @@ private class SessionTokenAuthenticator(
     }
 }
 
+private fun okhttp3.Response.authenticationRetryCount(): Int {
+    var priorResponse = priorResponse
+    var retryCount = 0
+    while (priorResponse != null) {
+        if (priorResponse.code == 401 && priorResponse.request.header("Authorization") != null) {
+            retryCount += 1
+        }
+        priorResponse = priorResponse.priorResponse
+    }
+    return retryCount
+}
+
 private const val API_HOST = "eum.https.gsmsv.site"
 private const val API_PORT = 443
+
+// 갱신 토큰이 거부돼도 401 인증 재시도가 반복되지 않게 제한한다.
+private const val MAX_AUTHENTICATION_RETRIES = 1
