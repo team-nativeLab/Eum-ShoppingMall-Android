@@ -39,6 +39,24 @@ interface ApiService {
         @Query("limit") limit: Int = 10,
     ): Response<ApiEnvelope<List<ApiProductSummary>>>
 
+    @GET("api/v1/home")
+    suspend fun getHome(): Response<ApiEnvelope<ApiHome>>
+
+    @GET("api/v1/popups")
+    suspend fun getPopups(): Response<ApiEnvelope<List<ApiPopup>>>
+
+    @GET("api/v1/categories")
+    suspend fun getCategories(): Response<ApiEnvelope<List<ApiCategory>>>
+
+    @GET("api/v1/brands/featured")
+    suspend fun getFeaturedBrands(): Response<ApiEnvelope<List<ApiBrand>>>
+
+    @GET("api/v1/brands")
+    suspend fun getBrands(): Response<ApiEnvelope<List<ApiBrand>>>
+
+    @GET("api/v1/brands/{brandId}")
+    suspend fun getBrand(@Path("brandId") brandId: Long): Response<ApiEnvelope<ApiBrandDetail>>
+
     @GET("api/v1/products")
     suspend fun getProducts(
         @Query("categoryId") categoryId: Long? = null,
@@ -127,4 +145,22 @@ interface ApiService {
         @Path("productId") productId: Long,
         @Path("questionId") questionId: Long,
     ): Response<ApiEnvelope<JsonElement>>
+
+    @GET("api/v1/products/facets")
+    suspend fun getProductFacets(@Query("categoryId") categoryId: Long?, @Query("query") query: String?): Response<ApiEnvelope<ApiProductFacets>>
+
+    @GET("api/v1/products/suggestions")
+    suspend fun getProductSuggestions(@Query("query") query: String): Response<ApiEnvelope<List<ApiProductSuggestion>>>
+
+    @GET("api/v1/products/recommended")
+    suspend fun getRecommendedProducts(@Query("limit") limit: Int): Response<ApiEnvelope<List<ApiProduct>>>
+
+    @GET("api/v1/search/recommended-keywords")
+    suspend fun getRecommendedKeywords(): Response<ApiEnvelope<List<String>>>
+
+    @GET("api/v1/events")
+    suspend fun getEvents(): Response<ApiEnvelope<List<ApiEvent>>>
+
+    @GET("api/v1/events/{eventId}")
+    suspend fun getEvent(@Path("eventId") eventId: Long): Response<ApiEnvelope<ApiEventDetail>>
 }

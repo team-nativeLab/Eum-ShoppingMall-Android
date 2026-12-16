@@ -11,6 +11,9 @@ import com.nativelap.eumshoppingmall.core.session.SessionRefreshHandler
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
 import com.nativelap.eumshoppingmall.feature.account.accountModule
 import com.nativelap.eumshoppingmall.feature.catalog.catalogFeatureModule
+import com.nativelap.eumshoppingmall.feature.catalog.catalogModule
+import com.nativelap.eumshoppingmall.feature.events.eventsModule
+import com.nativelap.eumshoppingmall.feature.home.homeModule
 import com.nativelap.eumshoppingmall.feature.reviews.reviewsFeatureModule
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
 import org.koin.android.ext.koin.androidContext
@@ -32,6 +35,9 @@ class EumShoppingMallApplication : Application() {
                 startupModule,
                 catalogFeatureModule,
                 reviewsFeatureModule,
+                homeModule,
+                catalogModule,
+                eventsModule,
                 accountModule,
                 module {
                     single { AndroidSecureTokenStore(androidContext()) }

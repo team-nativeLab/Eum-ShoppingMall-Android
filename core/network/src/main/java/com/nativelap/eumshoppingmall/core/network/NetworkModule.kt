@@ -27,17 +27,20 @@ fun networkModule(
     single<ApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(ApiService::class.java) }
     single<AppAuthApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(AppAuthApiService::class.java) }
     single<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)) {
-        AuthenticatedRetrofitFactory(baseUrl, get(), connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis)
+        AuthenticatedRetrofitFactory(baseUrl, get(), connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis, get())
     }
     single<ApiService>(named(AUTHENTICATED_API_SERVICE)) {
         val store = get<SecureTokenStore>()
         val authenticator = TokenRefreshAuthenticator(store, get<ApiService>(), get())
-        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)).create(store, authenticator).create(ApiService::class.java)
+        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY))
+            .create(store, authenticator)
+            .create(ApiService::class.java)
     }
     single<AccountApiService> {
         val store = get<SecureTokenStore>()
-        val authenticator = TokenRefreshAuthenticator(store, get<ApiService>(), get())
-        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)).create(store, authenticator).create(AccountApiService::class.java)
+        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY))
+            .create(store)
+            .create(AccountApiService::class.java)
     }
     single { ApiErrorParser(get()) }
     single { ApiExecutor(get()) }

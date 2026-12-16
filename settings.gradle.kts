@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "EumShoppingMall"
-include(":app", ":core:network", ":core:model", ":core:domain", ":core:data", ":core:session", ":core:ui", ":feature:startup", ":feature:catalog", ":feature:reviews", ":feature:account")
+include(":app", ":core:network", ":core:model", ":core:domain", ":core:data", ":core:session", ":core:ui", ":feature:startup", ":feature:account", ":feature:home", ":feature:catalog", ":feature:events", ":feature:reviews")

@@ -16,9 +16,7 @@ import com.nativelap.eumshoppingmall.ui.addresssearch.AddressSearchRoute
 import com.nativelap.eumshoppingmall.ui.auth.AccountService
 import com.nativelap.eumshoppingmall.ui.auth.view.AccountRecoveryRoute
 import com.nativelap.eumshoppingmall.ui.auth.view.AuthSignupRoute
-import com.nativelap.eumshoppingmall.ui.catalog.CatalogBrandDetailRoute
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
-import com.nativelap.eumshoppingmall.ui.events.EventDetailRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimDetailRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimHistoryRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimHubRoute
@@ -40,6 +38,8 @@ import com.nativelap.eumshoppingmall.ui.screendata.ShoppingScreenDataProvider
 import com.nativelap.eumshoppingmall.ui.support.InquiryDetailRoute
 import com.nativelap.eumshoppingmall.ui.support.InquiryWriteRoute
 import org.koin.androidx.compose.koinViewModel
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogBrandDetailRoute as ApiCatalogBrandDetailRoute
+import com.nativelap.eumshoppingmall.feature.events.EventDetailRoute as ApiEventDetailRoute
 
 /**
  * 엔트리 그룹 함수들이 함께 쓰는 의존성. 보호 화면 판단은 [open]에서 [gateIfProtected]에 맡기고 Navigator는 요청받은 목적지만 쌓는다.
@@ -251,28 +251,25 @@ internal fun EntryProviderScope<NavKey>.addSupportEntries(context: EumEntryConte
         )
     }
     entry<EumDestination.EventDetail> { destination ->
-        EventDetailRoute(
-            uiModel = remember(destination) { provider.eventDetail(destination.eventId) },
-            onBackClick = { navigator.goBack() },
-            onBrowseProductsClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Home) },
-        )
+        ApiEventDetailRoute(eventId = destination.eventId.toLongOrNull() ?: return@entry, onBackClick = { navigator.goBack() })
     }
 }
 
 /** 브랜드 상세(A-34), 상품 전체 리뷰(A-49)·리뷰 작성, 상품 문의 작성·완료(A-44·A-45). */
-internal fun EntryProviderScope<NavKey>.addCatalogDetailEntries(context: EumEntryContext) {
+internal fun EntryProviderScope<NavKey>.addCatalogDetailEntries(
+    context: EumEntryContext,
+    isFavorite: (String) -> Boolean = { false },
+    onFavoriteToggled: (String) -> Unit = {},
+) {
     val navigator = context.navigator
     val provider = context.screenDataProvider
     entry<EumDestination.BrandDetail> { destination ->
-        CatalogBrandDetailRoute(
-            uiModel = remember(destination) { provider.brandDetail(destination.brandId) },
+        ApiCatalogBrandDetailRoute(
+            brandId = destination.brandId.toLongOrNull() ?: return@entry,
             onBackClick = { navigator.goBack() },
-            onProductClick = { productId -> navigator.push(EumDestination.ProductDetail(productId)) },
-            onOtherBrandClick = { brandId -> navigator.push(EumDestination.BrandDetail(brandId)) },
-            onViewAllBrandsClick = { navigator.navigateToTab(MainNavigationTab.Categories) },
-            isLoggedIn = context.loginSession.isLoggedIn,
-            onLoginRequired = context::openLogin,
-            onUnavailableAction = context.onUnavailableAction,
+            isFavorite = isFavorite,
+            onFavoriteToggled = onFavoriteToggled,
+            onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id.toString())) },
         )
     }
     entry<EumDestination.ProductReviews> { destination ->

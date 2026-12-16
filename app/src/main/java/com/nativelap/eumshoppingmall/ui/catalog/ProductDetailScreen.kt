@@ -228,6 +228,13 @@ internal fun CatalogProductDetailContent(
                                 style = EumTypographyTokens.priceL,
                                 color = MaterialTheme.eumColors.textPrimary,
                             )
+
+                            CatalogPriceUiModel.Unknown -> Text(
+                                stringResource(com.nativelap.eumshoppingmall.feature.catalog.R.string.product_price_unknown),
+                                Modifier.padding(top = EumSpacing.x8),
+                                style = EumTypographyTokens.priceL,
+                                color = MaterialTheme.eumColors.textSecondary,
+                            )
                         }
                         uiModel.description?.takeIf(String::isNotBlank)?.let { description ->
                             Text(

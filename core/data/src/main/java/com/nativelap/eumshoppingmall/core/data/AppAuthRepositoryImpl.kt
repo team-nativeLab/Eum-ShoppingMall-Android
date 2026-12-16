@@ -3,7 +3,10 @@ package com.nativelap.eumshoppingmall.core.data
 import com.nativelap.eumshoppingmall.core.domain.AppAuthRepository
 import com.nativelap.eumshoppingmall.core.domain.AuthResult
 import com.nativelap.eumshoppingmall.core.network.ApiAuthResult
+import com.nativelap.eumshoppingmall.core.network.ApiException
 import com.nativelap.eumshoppingmall.core.network.ApiSocialSignupRequest
+import com.nativelap.eumshoppingmall.core.network.RefreshFailureDisposition
+import com.nativelap.eumshoppingmall.core.network.refreshFailureDisposition
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
 import com.nativelap.eumshoppingmall.core.session.SessionTokens
@@ -48,17 +51,21 @@ class AppAuthRepositoryImpl(
         }
         try {
             val authenticated = remote.refresh(currentRefresh).toDomainAndSave() == AuthResult.Authenticated
-            if (!authenticated) {
-                tokenStore.clear()
+            if (!authenticated && tokenStore.clearIfRefreshTokenMatches(currentRefresh)) {
                 sessionExpiredEvents.emit()
             }
             authenticated
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (exception: ApiException) {
+            if (refreshFailureDisposition(exception.error) == RefreshFailureDisposition.INVALID_CREDENTIALS &&
+                tokenStore.clearIfRefreshTokenMatches(currentRefresh)
+            ) {
+                sessionExpiredEvents.emit()
+            }
+            false
         } catch (exception: Exception) {
-            tokenStore.clear()
-            sessionExpiredEvents.emit()
-            throw exception
+            false
         }
     }
 

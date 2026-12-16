@@ -4,6 +4,7 @@ import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRemoteDataSource
 import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRemoteDataSourceImpl
 import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRepositoryImpl
 import com.nativelap.eumshoppingmall.core.domain.AppConfigRepository
+import com.nativelap.eumshoppingmall.core.domain.DiscoveryUseCases
 import com.nativelap.eumshoppingmall.core.domain.auth.LoginRepository
 import com.nativelap.eumshoppingmall.core.domain.auth.LogoutUseCase
 import com.nativelap.eumshoppingmall.core.domain.catalog.CatalogRepository
@@ -89,4 +90,7 @@ val dataModule = module {
     factory { GetProductQuestionPageUseCase(get()) }
     factory { CreateProductQuestionUseCase(get()) }
     factory { DeleteProductQuestionUseCase(get()) }
+    single<DiscoveryRemoteDataSource> { DiscoveryRemoteDataSourceImpl(get(), get()) }
+    single<com.nativelap.eumshoppingmall.core.domain.DiscoveryRepository> { DiscoveryRepositoryImpl(get()) }
+    single { DiscoveryUseCases(get()) }
 }
