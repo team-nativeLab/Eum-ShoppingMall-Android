@@ -28,6 +28,25 @@ class ApiExecutorTest {
     }
 
     @Test
+    fun unitSuccessAcceptsNullData() = runBlocking {
+        executor.executeUnit {
+            Response.success(ApiEnvelope<kotlinx.serialization.json.JsonElement>(success = true, data = null))
+        }
+    }
+
+    @Test
+    fun unitRejectedEnvelopeStillPreservesApiError() {
+        val exception = assertThrows(ApiException::class.java) {
+            runBlocking {
+                executor.executeUnit {
+                    Response.success(ApiEnvelope<kotlinx.serialization.json.JsonElement>(success = false, code = "DELETE_REJECTED"))
+                }
+            }
+        }
+        assertEquals("DELETE_REJECTED", exception.error.code)
+    }
+
+    @Test
     fun successfulHttpWithRejectedEnvelopePreservesApiCode() {
         val exception = assertThrows(ApiException::class.java) {
             runBlocking {

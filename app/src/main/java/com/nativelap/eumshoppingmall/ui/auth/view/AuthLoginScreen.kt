@@ -82,6 +82,7 @@ fun AuthLoginScreen(
                     onValueChange = { onEvent(AuthScreenEvent.LoginPasswordChanged(it)) },
                     onVisibilityChange = { onEvent(AuthScreenEvent.LoginPasswordVisibilityChanged) },
                     errorText = when {
+                        uiModel.isCaptchaRequired -> stringResource(R.string.auth_login_captcha_required)
                         uiModel.isServiceUnavailable -> stringResource(R.string.auth_login_unavailable)
                         uiModel.isCredentialsInvalid -> stringResource(R.string.auth_login_mismatch, uiModel.failedAttemptCount)
                         else -> null

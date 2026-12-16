@@ -528,6 +528,8 @@
     <string name="auth_verification_code_invalid">인증번호를 확인해 주세요.</string>
     <string name="auth_login_mismatch">이메일 또는 비밀번호가 일치하지 않습니다. (%1$d/5회)</string>
     <string name="auth_login_unavailable">로그인 서비스를 준비 중입니다. 잠시 후 다시 시도해 주세요.</string>
+    <string name="account_logout_failure">로그아웃 처리 중 문제가 발생했어요. 앱을 다시 실행한 뒤 로그인 상태를 확인해 주세요.</string>
+    <string name="auth_login_captcha_required">보안을 위해 추가 인증이 필요합니다. 잠시 후 다시 로그인해 주세요.</string>
     <string name="auth_social_login_a">카카오로 로그인</string>
     <string name="auth_social_login_b">Google로 로그인</string>
     <string name="auth_social_signup_title">추가 가입 정보</string>

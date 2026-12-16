@@ -54,6 +54,7 @@ class SessionTokenAuthenticatorTest {
         val request = Request.Builder()
             .url("https://eum.https.gsmsv.site/api/v1/orders")
             .header("Authorization", "Bearer expired-token")
+            .tag(AuthenticatedSessionTag::class.java, AuthenticatedSessionTag(0L))
             .build()
         return Response.Builder()
             .request(request)

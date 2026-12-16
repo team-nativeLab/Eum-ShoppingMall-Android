@@ -8,6 +8,7 @@ data class AuthLoginUiModel(
     val isCredentialsInvalid: Boolean = false,
     val failedAttemptCount: Int = 0,
     val isServiceUnavailable: Boolean = false,
+    val isCaptchaRequired: Boolean = false,
     val isSubmitEnabled: Boolean = false,
 )
 

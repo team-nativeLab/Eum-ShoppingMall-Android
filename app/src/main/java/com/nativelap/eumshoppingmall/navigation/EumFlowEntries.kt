@@ -4,14 +4,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
+import com.nativelap.eumshoppingmall.BuildConfig
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogFeatureViewModel
+import com.nativelap.eumshoppingmall.feature.catalog.ProductQuestionWriteFeatureRoute
+import com.nativelap.eumshoppingmall.feature.reviews.ReviewEditFeatureRoute
+import com.nativelap.eumshoppingmall.feature.reviews.ReviewWriteFeatureRoute
+import com.nativelap.eumshoppingmall.feature.reviews.ReviewsFeatureRoute
+import com.nativelap.eumshoppingmall.feature.reviews.ReviewsFeatureViewModel
 import com.nativelap.eumshoppingmall.ui.addresssearch.AddressSearchRoute
 import com.nativelap.eumshoppingmall.ui.auth.AccountService
 import com.nativelap.eumshoppingmall.ui.auth.view.AccountRecoveryRoute
 import com.nativelap.eumshoppingmall.ui.auth.view.AuthSignupRoute
-import com.nativelap.eumshoppingmall.ui.catalog.CatalogBrandDetailRoute
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
-import com.nativelap.eumshoppingmall.ui.events.EventDetailRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimDetailRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimHistoryRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimHubRoute
@@ -32,6 +37,7 @@ import com.nativelap.eumshoppingmall.ui.productreview.ProductReviewWriteRoute
 import com.nativelap.eumshoppingmall.ui.screendata.ShoppingScreenDataProvider
 import com.nativelap.eumshoppingmall.ui.support.InquiryDetailRoute
 import com.nativelap.eumshoppingmall.ui.support.InquiryWriteRoute
+import org.koin.androidx.compose.koinViewModel
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogBrandDetailRoute as ApiCatalogBrandDetailRoute
 import com.nativelap.eumshoppingmall.feature.events.EventDetailRoute as ApiEventDetailRoute
 
@@ -43,6 +49,7 @@ internal class EumEntryContext(
     val loginSession: EumLoginSession,
     val screenDataProvider: ShoppingScreenDataProvider,
     val onUnavailableAction: () -> Unit,
+    val onLogoutFailure: () -> Unit,
     val claimSubmissionDescriptions: Map<String, String>,
     val saveClaimSubmissionDescription: (String, String) -> Unit,
     val claimMockSubmissionDescriptionFormat: String,
@@ -266,27 +273,76 @@ internal fun EntryProviderScope<NavKey>.addCatalogDetailEntries(
         )
     }
     entry<EumDestination.ProductReviews> { destination ->
-        ProductReviewRoute(
-            uiModel = remember(destination) { provider.productReviews(destination.productId) },
-            onBackClick = { navigator.goBack() },
-            onReviewWriteClick = { context.open(EumDestination.ReviewWrite(destination.productId)) },
-        )
+        val productId = destination.productId.toLongOrNull()
+        if (productId == null) {
+            ProductReviewRoute(
+                uiModel = remember(destination) { provider.productReviews(destination.productId) },
+                onBackClick = { navigator.goBack() },
+                onReviewWriteClick = { context.open(EumDestination.ReviewWrite(destination.productId)) },
+            )
+        } else {
+            ReviewsFeatureRoute(
+                viewModel = koinViewModel<ReviewsFeatureViewModel>(),
+                productId = productId,
+                onBack = { navigator.goBack() },
+                onLoginRequired = context::openLogin,
+                onWriteClick = { id -> context.open(EumDestination.ReviewWrite(id.toString())) },
+                onEditClick = { id, reviewId -> context.open(EumDestination.ReviewEdit(id.toString(), reviewId.toString())) },
+                isLoggedIn = context.loginSession.isLoggedIn,
+                imageBaseUrl = BuildConfig.API_BASE_URL,
+            )
+        }
     }
     entry<EumDestination.ReviewWrite> { destination ->
-        ProductReviewWriteRoute(
-            uiModel = remember(destination) { provider.reviewWrite(destination.productId) },
-            onBackClick = { navigator.goBack() },
-            onSearchClick = { navigator.navigateToTab(MainNavigationTab.Search) },
-            onSubmitted = { navigator.popIfTop(destination) },
-            onUnavailableAction = context.onUnavailableAction,
-        )
+        val productId = destination.productId.toLongOrNull()
+        if (productId == null) {
+            context.onUnavailableAction()
+        } else {
+            ReviewWriteFeatureRoute(
+                viewModel = koinViewModel<ReviewsFeatureViewModel>(),
+                productId = productId,
+                onBack = { navigator.goBack() },
+                onSubmitted = { navigator.popIfTop(destination) },
+                isLoggedIn = context.loginSession.isLoggedIn,
+                onLoginRequired = context::openLogin,
+            )
+        }
     }
-    // 제출은 서버 연동 전이라 저장·완료 이동 없이 준비 중 안내만 낸다(1:1 문의와 같은 방식).
-    entry<EumDestination.ProductInquiryWrite> {
-        ProductInquiryRoute(
-            onBackClick = { navigator.goBack() },
-            onUnavailableAction = context.onUnavailableAction,
-        )
+    entry<EumDestination.ReviewEdit> { destination ->
+        val productId = destination.productId.toLongOrNull()
+        val reviewId = destination.reviewId.toLongOrNull()
+        if (productId == null || reviewId == null) {
+            context.onUnavailableAction()
+        } else {
+            ReviewEditFeatureRoute(
+                viewModel = koinViewModel<ReviewsFeatureViewModel>(),
+                productId = productId,
+                reviewId = reviewId,
+                onBack = { navigator.goBack() },
+                onSubmitted = { navigator.goBack() },
+                isLoggedIn = context.loginSession.isLoggedIn,
+                onLoginRequired = context::openLogin,
+            )
+        }
+    }
+    entry<EumDestination.ProductInquiryWrite> { destination ->
+        val productId = destination.productId.toLongOrNull()
+        if (productId == null) {
+            context.onUnavailableAction()
+        } else {
+            ProductQuestionWriteFeatureRoute(
+                viewModel = koinViewModel<CatalogFeatureViewModel>(),
+                productId = productId,
+                isLoggedIn = context.loginSession.isLoggedIn,
+                onLoginRequired = context::openLogin,
+                onBack = { navigator.goBack() },
+                onSubmitted = {
+                    if (navigator.popIfTop(destination)) {
+                        navigator.push(EumDestination.ProductInquiryComplete(destination.productId))
+                    }
+                },
+            )
+        }
     }
     // 완료 목적지는 남겨 두었지만 앱 흐름에서 열리지 않는다(서버 연동 후 제출 완료 처리 때 다시 연결한다).
     entry<EumDestination.ProductInquiryComplete> { destination ->

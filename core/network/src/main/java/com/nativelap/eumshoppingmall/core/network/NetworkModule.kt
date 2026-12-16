@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.core.network
 
+import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import okhttp3.OkHttpClient
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -7,6 +8,7 @@ import retrofit2.Retrofit
 
 const val PUBLIC_HTTP_CLIENT = "publicHttpClient"
 const val AUTHENTICATED_RETROFIT_FACTORY = "authenticatedRetrofitFactory"
+const val AUTHENTICATED_API_SERVICE = "authenticatedApiService"
 
 fun networkModule(
     baseUrl: String,
@@ -23,11 +25,23 @@ fun networkModule(
         NetworkClients.retrofit(baseUrl, get(named(PUBLIC_HTTP_CLIENT)), get())
     }
     single<ApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(ApiService::class.java) }
+    single<AppAuthApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(AppAuthApiService::class.java) }
     single<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)) {
         AuthenticatedRetrofitFactory(baseUrl, get(), connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis, get())
     }
-    single<AccountApiService> { get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY)).create(get()).create(AccountApiService::class.java) }
-    single<AppAuthApiService> { get<Retrofit>(named(PUBLIC_HTTP_CLIENT)).create(AppAuthApiService::class.java) }
+    single<ApiService>(named(AUTHENTICATED_API_SERVICE)) {
+        val store = get<SecureTokenStore>()
+        val authenticator = TokenRefreshAuthenticator(store, get<ApiService>(), get())
+        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY))
+            .create(store, authenticator)
+            .create(ApiService::class.java)
+    }
+    single<AccountApiService> {
+        val store = get<SecureTokenStore>()
+        get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY))
+            .create(store)
+            .create(AccountApiService::class.java)
+    }
     single { ApiErrorParser(get()) }
     single { ApiExecutor(get()) }
 }

@@ -24,6 +24,25 @@ internal fun com.nativelap.eumshoppingmall.core.network.ApiProduct.toDomain() = 
     imageUrl, rating, reviewCount, categoryId, null, brandName, certifications.map { it.code },
 )
 
+internal fun com.nativelap.eumshoppingmall.core.network.ApiProductSummary.toDiscoveryProduct() = DiscoveryProduct(
+    id = id,
+    name = name,
+    price = price,
+    listPrice = listPrice,
+    priceVisible = priceVisible,
+    status = status,
+    soldOut = soldOut,
+    optionRequired = optionRequired,
+    defaultSkuId = defaultSkuId,
+    imageUrl = imageUrl,
+    rating = rating,
+    reviewCount = reviewCount,
+    categoryId = categoryId,
+    brandId = null,
+    brandName = brand,
+    certifications = certifications.map { certification -> certification.code },
+)
+
 internal fun com.nativelap.eumshoppingmall.core.network.ApiBrand.toDomain() = DiscoveryBrand(id, name, englishName, logoUrl, productCount)
 
 internal fun com.nativelap.eumshoppingmall.core.network.ApiEvent.toDomain() = DiscoveryEvent(id, title, subtitle, startAt, endAt, status, eyebrow, heroTitle, heroDescription, body, searchKeyword)

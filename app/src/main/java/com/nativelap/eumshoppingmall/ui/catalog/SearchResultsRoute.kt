@@ -1,12 +1,15 @@
 package com.nativelap.eumshoppingmall.ui.catalog
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.nativelap.eumshoppingmall.core.model.catalog.ProductQuery
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 import com.nativelap.eumshoppingmall.ui.common.rememberFavoriteToggles
+import com.nativelap.eumshoppingmall.ui.productfilter.ProductFilterSort
 
 /** 검색 결과(A-06b)와 결과 0건(A-06z)을 같은 목적지에서 결과 유무로 나눠 보여 준다. */
 @Composable
@@ -22,6 +25,12 @@ fun CatalogSearchResultsRoute(
     onInquiryClick: () -> Unit,
     isLoggedIn: Boolean,
     onLoginRequired: () -> Unit,
+    isRemoteData: Boolean = false,
+    hasNextPage: Boolean = false,
+    serverQuery: ProductQuery? = null,
+    onServerQueryChanged: (ProductQuery) -> Unit = {},
+    onRetryProducts: () -> Unit = {},
+    onLoadNextPage: () -> Unit = {},
     onSearchCleared: () -> Unit = {},
     // null이면 카드에 담기 버튼을 그리지 않는다.
     onQuickAddToCart: ((CatalogProductUiModel) -> Unit)? = null,
@@ -35,6 +44,11 @@ fun CatalogSearchResultsRoute(
     var isListLayout by rememberSaveable { mutableStateOf(uiModel.isListLayout) }
     val snackbarHostState = rememberCartAddSnackbarHostState(cartAddOutcome, onCartAddOutcomeChange, onCartClick)
     val filterState = rememberProductFilterState()
+    LaunchedEffect(isRemoteData, serverQuery, filterState.criteria) {
+        if (isRemoteData && serverQuery != null) {
+            onServerQueryChanged(serverQuery.withServerFilters(filterState.criteria))
+        }
+    }
     val favoriteToggles = rememberFavoriteToggles(
         initialFavoriteIds = uiModel.products.filter { product -> product.isFavorite }.map { product -> product.id }.toSet(),
         isLoggedIn = isLoggedIn,
@@ -61,7 +75,9 @@ fun CatalogSearchResultsRoute(
                 filterState.resetVisibleCount()
             }
 
-            CatalogSearchResultsEvent.LoadMoreClicked -> filterState.loadMore()
+            CatalogSearchResultsEvent.LoadMoreClicked -> if (isRemoteData) onLoadNextPage() else filterState.loadMore()
+
+            CatalogSearchResultsEvent.RetryClicked -> onRetryProducts()
 
             CatalogSearchResultsEvent.LayoutToggled -> isListLayout = !isListLayout
 
@@ -88,7 +104,7 @@ fun CatalogSearchResultsRoute(
             }
         }
     }
-    if (uiModel.products.isEmpty()) {
+    if (uiModel.products.isEmpty() && !uiModel.isLoading && !uiModel.loadFailed) {
         CatalogSearchEmptyScreen(
             query = uiModel.query,
             onEvent = onEvent,
@@ -105,8 +121,8 @@ fun CatalogSearchResultsRoute(
             sourceProducts = uiModel.products,
         ) {
             // 결과 수는 필터 후 전체 개수이고, 목록에는 현재 페이지 분량만 보여 준다.
-            val filteredProducts = filterState.apply(uiModel.products)
-            val shownProducts = filterState.visibleProducts(filteredProducts).map { product ->
+            val filteredProducts = if (isRemoteData) uiModel.products else filterState.apply(uiModel.products)
+            val shownProducts = (if (isRemoteData) filteredProducts else filterState.visibleProducts(filteredProducts)).map { product ->
                 product.copy(isFavorite = favoriteToggles.isFavorite(product.id))
             }
             CatalogSearchResultsScreen(
@@ -114,11 +130,15 @@ fun CatalogSearchResultsRoute(
                     query = editingQuery,
                     selectedFilter = selectedFilter,
                     isListLayout = isListLayout,
-                    resultCount = filteredProducts.size,
-                    sortLabel = productSortLabel(filterState.criteria.sort, uiModel.sortLabel),
+                    resultCount = if (isRemoteData) uiModel.resultCount else filteredProducts.size,
+                    sortLabel = if (isRemoteData && filterState.criteria.sort == ProductFilterSort.Rating) {
+                        "추천순 (서버 평점순 미지원)"
+                    } else {
+                        productSortLabel(filterState.criteria.sort, uiModel.sortLabel)
+                    },
                     products = shownProducts,
                 ),
-                hasMoreProducts = filteredProducts.size > shownProducts.size,
+                hasMoreProducts = if (isRemoteData) hasNextPage || uiModel.isLoadingMore || uiModel.loadMoreFailed else filteredProducts.size > shownProducts.size,
                 onEvent = onEvent,
                 snackbarHostState = snackbarHostState,
                 showQuickCart = onQuickAddToCart != null,

@@ -8,6 +8,7 @@ import org.koin.mp.KoinPlatform
 enum class LoginAuthResult {
     Success,
     InvalidCredentials,
+    CaptchaRequired,
     ServiceUnavailable,
 }
 
