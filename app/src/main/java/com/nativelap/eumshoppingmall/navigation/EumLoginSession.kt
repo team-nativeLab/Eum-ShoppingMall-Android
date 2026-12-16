@@ -23,6 +23,9 @@ class EumLoginSession(private val isLoggedInState: MutableState<Boolean>) {
 
 @Composable
 fun rememberEumLoginSession(initiallyLoggedIn: Boolean = false): EumLoginSession {
-    val isLoggedInState = remember(initiallyLoggedIn) { mutableStateOf(initiallyLoggedIn) }
+    val isLoggedInState = remember { mutableStateOf(initiallyLoggedIn) }
     return remember(isLoggedInState) { EumLoginSession(isLoggedInState) }
 }
+
+/** 늦게 도착한 종료 콜백이 새 세션을 지우지 않도록 현재 토큰을 확인한다. */
+internal fun shouldResetAfterSessionEnd(snapshot: com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot?): Boolean = snapshot == null

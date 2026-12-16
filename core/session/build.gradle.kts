@@ -2,6 +2,7 @@ plugins { alias(libs.plugins.android.library) }
 
 dependencies {
     implementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.junit)
 }
 
 android {

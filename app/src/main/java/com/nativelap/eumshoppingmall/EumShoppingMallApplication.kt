@@ -16,6 +16,9 @@ import com.nativelap.eumshoppingmall.feature.events.eventsModule
 import com.nativelap.eumshoppingmall.feature.home.homeModule
 import com.nativelap.eumshoppingmall.feature.reviews.reviewsFeatureModule
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
+import com.nativelap.eumshoppingmall.feature.support.viewmodel.supportFeatureModule
+import com.nativelap.eumshoppingmall.ui.cart.viewmodel.cartModule
+import com.nativelap.eumshoppingmall.ui.events.eventsFeatureModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
@@ -39,13 +42,18 @@ class EumShoppingMallApplication : Application() {
                 catalogModule,
                 eventsModule,
                 accountModule,
+                supportFeatureModule,
+                cartModule,
+                eventsFeatureModule,
                 module {
-                    single { AndroidSecureTokenStore(androidContext()) }
+                    single { AndroidSecureTokenStore(get()) }
                     single<SecureTokenStore> { get<AndroidSecureTokenStore>() }
                     single<SessionTokenProvider> { get<AndroidSecureTokenStore>() }
                     single { SessionExpiredEventBus() }
                     single<SessionRefreshHandler> {
-                        SessionRefreshHandler { get<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository>().refreshSession() }
+                        SessionRefreshHandler { generation ->
+                            get<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository>().refreshSession(generation)
+                        }
                     }
                 },
             )

@@ -244,6 +244,9 @@
     <string name="common_copy">복사</string>
     <string name="cart_product_amount">상품금액</string>
     <string name="cart_shipping_fee">배송비</string>
+    <string name="cart_shipping_policy_refresh_failed">배송 정책을 불러오지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="cart_shipping_policy_retry">배송 정책 다시 불러오기</string>
+    <string name="cart_shipping_policy_refreshing">배송 정책을 갱신하고 있습니다.</string>
     <string name="cart_expected_payment_amount">결제 예정 금액</string>
     <string name="cart_total_amount">총 금액</string>
     <string name="cart_product_count">상품명 외 %1$d건</string>

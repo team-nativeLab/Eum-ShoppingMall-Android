@@ -16,7 +16,7 @@ import com.nativelap.eumshoppingmall.ui.theme.eumColors
  * 표시 전용이다. 시맨틱(selected·RadioButton 역할)은 행 전체의 selectable(onClick 있는 쪽)이 맡는다.
  */
 @Composable
-internal fun UiAuditRadioIndicator(
+fun UiAuditRadioIndicator(
     selected: Boolean,
     modifier: Modifier = Modifier,
 ) {

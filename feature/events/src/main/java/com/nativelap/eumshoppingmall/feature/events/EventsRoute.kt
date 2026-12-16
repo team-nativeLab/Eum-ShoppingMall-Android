@@ -75,7 +75,10 @@ fun EventDetailRoute(
     viewModel: EventsViewModel = koinViewModel(),
 ) {
     val detailState by viewModel.detail.collectAsState()
+    val discountViewModel: com.nativelap.eumshoppingmall.ui.events.DiscountPolicyViewModel = koinViewModel()
+    val discountState by discountViewModel.uiState.collectAsState()
     LaunchedEffect(eventId) { viewModel.loadEvent(eventId) }
+    LaunchedEffect(discountViewModel) { discountViewModel.load() }
     when (val state = detailState) {
         null, EventsLoadState.Loading -> CircularProgressIndicator()
 
@@ -102,6 +105,7 @@ fun EventDetailRoute(
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
+                discountState = discountState,
             )
         }
     }

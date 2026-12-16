@@ -73,7 +73,7 @@ interface AccountApiService {
     suspend fun getWithdrawalCheck(): Response<ApiEnvelope<ApiWithdrawalCheck>>
 
     @HTTP(method = "DELETE", path = "api/v1/me", hasBody = true)
-    suspend fun withdraw(@Body body: ApiWithdrawalRequest): Response<ApiEnvelope<JsonElement>>
+    suspend fun withdraw(@Body body: ApiWithdrawalRequest, @retrofit2.http.Tag session: AuthenticatedSessionTag): Response<ApiEnvelope<JsonElement>>
 }
 
 interface AppAuthApiService {

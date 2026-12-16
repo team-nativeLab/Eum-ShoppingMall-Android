@@ -391,7 +391,7 @@ object SampleShoppingScreenDataProvider : ShoppingScreenDataProvider {
         ProductListPreset.Discount -> sampleDiscountProducts
         ProductListPreset.Today -> sampleTodayProducts
         ProductListPreset.Recommended -> sampleRecommendedProducts
-    }
+    }.map(::withShippingPolicy)
 
     override fun categoryScreen(): CatalogCategoryScreenUiModel = CatalogCategoryScreenUiModel(
         categories = CatalogCategoryDefinitions.all,
@@ -428,7 +428,7 @@ object SampleShoppingScreenDataProvider : ShoppingScreenDataProvider {
 
     // 검색어가 상품명에 포함되면 결과, 아니면 0건(A-06z)으로 분기된다.
     override fun searchResults(query: String): CatalogSearchResultsUiModel {
-        val matchedProducts = sampleProducts.filter { product -> product.name.contains(query.trim()) }
+        val matchedProducts = sampleProducts.filter { product -> product.name.contains(query.trim()) }.map(::withShippingPolicy)
         return CatalogSearchResultsUiModel(
             query = query,
             filters = listOf("전체", "개인보호장비"),
@@ -440,7 +440,7 @@ object SampleShoppingScreenDataProvider : ShoppingScreenDataProvider {
     }
 
     override fun productDetail(productId: String): CatalogProductDetailUiModel {
-        val product = sampleCatalogProducts.firstOrNull { it.id == productId } ?: sampleProducts.first()
+        val product = withShippingPolicy(sampleCatalogProducts.firstOrNull { it.id == productId } ?: sampleProducts.first())
         val isPriceUndisclosed = product.price is CatalogPriceUiModel.Undisclosed
         return CatalogProductDetailUiModel(
             product = product,
@@ -451,7 +451,7 @@ object SampleShoppingScreenDataProvider : ShoppingScreenDataProvider {
             specifications = listOf(CatalogKeyValueUiModel("소재", "샘플")),
             reviewCount = 1,
             reviews = listOf(CatalogReviewUiModel("샘플 구매자", "★ 5", "샘플 일자", "샘플 리뷰입니다.")),
-            relatedProducts = sampleProducts.filterNot { it.id == product.id },
+            relatedProducts = sampleProducts.filterNot { it.id == product.id }.map(::withShippingPolicy),
             optionGroups = if (product.hasOptions != true) {
                 emptyList()
             } else {
@@ -469,34 +469,37 @@ object SampleShoppingScreenDataProvider : ShoppingScreenDataProvider {
         )
     }
 
-    override fun cart(): CartUiModel = CartUiModel(
-        items = listOf(
-            CartItemUiModel(
-                id = "cart-helmet",
-                name = "세이프가드 ABS 안전모",
-                optionLabel = "사이즈 L",
-                quantity = 1,
-                unitPriceLabel = "₩18,000",
-                totalPriceLabel = "₩18,000",
-                isSelected = true,
-                lineTotalWon = 18_000L,
-                unitPriceWon = 18_000L,
+    override fun cart(): CartUiModel {
+        val sampleShippingFee = cartShippingFeeWon(18_000L)
+        return CartUiModel(
+            items = listOf(
+                CartItemUiModel(
+                    id = "cart-helmet",
+                    name = "세이프가드 ABS 안전모",
+                    optionLabel = "사이즈 L",
+                    quantity = 1,
+                    unitPriceLabel = "₩18,000",
+                    totalPriceLabel = "₩18,000",
+                    isSelected = true,
+                    lineTotalWon = 18_000L,
+                    unitPriceWon = 18_000L,
+                ),
+                CartItemUiModel(
+                    id = "cart-belt",
+                    name = "전신 안전벨트",
+                    optionLabel = "사이즈 XL",
+                    quantity = 2,
+                    unitPriceLabel = "가격 미표시",
+                    totalPriceLabel = "가격 미표시",
+                    type = CartItemType.PriceUndisclosed,
+                ),
             ),
-            CartItemUiModel(
-                id = "cart-belt",
-                name = "전신 안전벨트",
-                optionLabel = "사이즈 XL",
-                quantity = 2,
-                unitPriceLabel = "가격 미표시",
-                totalPriceLabel = "가격 미표시",
-                type = CartItemType.PriceUndisclosed,
-            ),
-        ),
-        productAmountLabel = "₩18,000",
-        shippingFeeLabel = formatWonLabel(cartShippingFeeWon(18_000L)),
-        shippingFeeWon = cartShippingFeeWon(18_000L),
-        expectedPaymentLabel = "₩21,000",
-    )
+            productAmountLabel = "₩18,000",
+            shippingFeeLabel = sampleShippingFee?.let(::formatWonLabel) ?: "배송 정책 확인 필요",
+            shippingFeeWon = sampleShippingFee,
+            expectedPaymentLabel = sampleShippingFee?.let { fee -> formatWonLabel(18_000L + fee) } ?: "배송 정책 확인 필요",
+        )
+    }
 
     override fun checkout(): CheckoutUiModel = CheckoutUiModel(
         address = CheckoutAddressUiModel(
@@ -911,7 +914,7 @@ object SampleShoppingScreenDataProvider : ShoppingScreenDataProvider {
             unitPriceWon = price?.unitPriceWon,
             hasOptions = product.hasOptions,
             specLabel = product.specLabel,
-            shippingLabel = product.shippingLabel,
+            shippingLabel = productShippingFeeLabel(price?.unitPriceWon),
             benefitLabels = product.benefitLabels,
         )
     }

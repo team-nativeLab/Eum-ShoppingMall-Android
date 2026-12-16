@@ -16,8 +16,8 @@ data class CheckoutOrderSnapshot(
 ) {
     val productTotalWon: Long? = calculateProductTotal(lines)
 
-    val shippingFeeWon: Long? = productTotalWon?.let(::cartShippingFeeWon)
-    val finalTotalWon: Long? = productTotalWon?.let { total -> shippingFeeWon?.let { fee -> runCatching { Math.addExact(total, fee) }.getOrNull() } }
+    val shippingFeeWon: Long? get() = productTotalWon?.let(::cartShippingFeeWon)
+    val finalTotalWon: Long? get() = productTotalWon?.let { total -> shippingFeeWon?.let { fee -> runCatching { Math.addExact(total, fee) }.getOrNull() } }
 
     companion object {
         val Saver: Saver<CheckoutOrderSnapshot?, Any> = listSaver(

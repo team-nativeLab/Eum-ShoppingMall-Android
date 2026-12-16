@@ -44,7 +44,7 @@ class EumLoginGateTest {
     }
 
     @Test
-    fun orderClaimInquiryAndReviewDestinationsRequireLogin() {
+    fun orderClaimHistoryAndReviewDestinationsRequireLogin() {
         listOf(
             EumDestination.OrderDetail("order-1"),
             EumDestination.DeliveryTracking("order-1"),
@@ -56,8 +56,6 @@ class EumLoginGateTest {
             EumDestination.ClaimDetail("request-1"),
             EumDestination.ClaimWithdrawal("request-1"),
             EumDestination.ClaimRejection("request-1"),
-            EumDestination.InquiryWrite(),
-            EumDestination.InquiryWrite("안전모"),
             EumDestination.InquiryDetail("inquiry-1"),
             EumDestination.ReviewWrite("p1"),
             EumDestination.ProductInquiryWrite("p1"),
@@ -90,6 +88,8 @@ class EumLoginGateTest {
             EumDestination.Notifications,
             EumDestination.AccountSettings,
             EumDestination.RecentProducts,
+            EumDestination.InquiryWrite(),
+            EumDestination.InquiryWrite("안전모"),
             EumDestination.Terms,
             EumDestination.PrivacyPolicy,
             EumDestination.UsageGuide,

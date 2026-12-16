@@ -9,7 +9,7 @@ android {
     defaultConfig { minSdk = 34 }
     buildTypes {
         debug {
-            buildConfigField("boolean", "ENABLE_NETWORK_LOGGING", "true")
+            buildConfigField("boolean", "ENABLE_NETWORK_LOGGING", "false")
             buildConfigField("long", "CONNECT_TIMEOUT_MILLIS", "10000L")
             buildConfigField("long", "READ_TIMEOUT_MILLIS", "15000L")
             buildConfigField("long", "WRITE_TIMEOUT_MILLIS", "15000L")

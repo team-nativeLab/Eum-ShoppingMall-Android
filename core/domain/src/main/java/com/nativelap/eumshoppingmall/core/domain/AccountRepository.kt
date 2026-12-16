@@ -48,7 +48,7 @@ interface AppAuthRepository {
     suspend fun login(email: String, password: CharArray): AuthResult
     suspend fun socialLogin(provider: String, providerToken: String): AuthResult
     suspend fun completeSocialSignup(signupToken: String, name: String, phone: String, termsAgreed: Boolean, privacyAgreed: Boolean, marketingAgreed: Boolean): AuthResult
-    suspend fun refreshSession(): Boolean
+    suspend fun refreshSession(expectedGeneration: Long? = null): Boolean
     suspend fun logout()
     suspend fun clearSession()
 }

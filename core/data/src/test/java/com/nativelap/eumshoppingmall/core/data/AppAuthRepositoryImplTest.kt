@@ -5,6 +5,7 @@ import com.nativelap.eumshoppingmall.core.network.ApiError
 import com.nativelap.eumshoppingmall.core.network.ApiException
 import com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
+import com.nativelap.eumshoppingmall.core.session.SessionExpiredEvent
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
 import com.nativelap.eumshoppingmall.core.session.SessionTokens
 import kotlinx.coroutines.CoroutineStart
@@ -27,7 +28,7 @@ class AppAuthRepositoryImplTest {
         val repository = AppAuthRepositoryImpl(FailingAppAuthRemoteDataSource(IllegalStateException("unused")), tokenStore, events)
 
         assertFalse(repository.refreshSession())
-        assertEquals(Unit, event.await())
+        assertEquals(SessionExpiredEvent(1L), event.await())
         assertEquals(1, tokenStore.clearCalls)
         assertEquals(0, tokenStore.conditionalClearCalls)
     }
@@ -40,7 +41,7 @@ class AppAuthRepositoryImplTest {
         val repository = AppAuthRepositoryImpl(SignupRequiredRefreshRemoteDataSource(), tokenStore, events)
 
         assertFalse(repository.refreshSession())
-        assertEquals(Unit, event.await())
+        assertEquals(SessionExpiredEvent(1L), event.await())
         assertEquals(listOf("refresh-token"), tokenStore.conditionallyClearedTokens)
         assertEquals(0, tokenStore.clearCalls)
     }
@@ -84,7 +85,7 @@ class AppAuthRepositoryImplTest {
         )
 
         assertFalse(repository.refreshSession())
-        assertEquals(Unit, event.await())
+        assertEquals(SessionExpiredEvent(1L), event.await())
         assertEquals(listOf("refresh-token"), tokenStore.conditionallyClearedTokens)
         assertEquals(0, tokenStore.clearCalls)
     }
@@ -142,6 +143,7 @@ private class FakeSecureTokenStore : SecureTokenStore {
         conditionallyClearedTokens += expectedRefreshToken
         return conditionalClearResult
     }
+    override suspend fun takeSessionIfGenerationMatches(generation: Long): SessionTokens? = error("unused")
     override suspend fun clear() {
         clearCalls += 1
     }

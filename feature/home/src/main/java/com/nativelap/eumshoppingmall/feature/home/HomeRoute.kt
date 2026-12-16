@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHostState
@@ -13,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.nativelap.eumshoppingmall.core.model.DiscoveryCategory
 import com.nativelap.eumshoppingmall.core.model.DiscoveryProduct
 import com.nativelap.eumshoppingmall.core.model.ProductCollection
@@ -35,6 +35,7 @@ fun HomeRoute(
     onBrandClick: (com.nativelap.eumshoppingmall.core.model.DiscoveryBrand) -> Unit = {},
     onSeeProductsClick: (String) -> Unit = {},
     onEventsClick: () -> Unit = {},
+    onMenuClick: () -> Unit = {},
     onNavigationSelected: (MainNavigationTab) -> Unit = {},
     onQuickAddToCart: ((HomeProductUiModel) -> Unit)? = null,
     isFavoriteAllowed: Boolean = true,
@@ -57,26 +58,39 @@ fun HomeRoute(
     val recommended = (state.recommendedProducts as? HomeLoadState.Content)?.value.orEmpty().map(DiscoveryProduct::toHomeProduct)
     val featuredBrands = (state.featuredBrands as? HomeLoadState.Content)?.value.orEmpty()
     val home = (state.home as? HomeLoadState.Content)?.value
+    val loadStates = listOf(
+        state.home,
+        state.categories,
+        state.featuredProducts,
+        state.todayProducts,
+        state.discountedProducts,
+        state.recommendedProducts,
+        state.featuredBrands,
+        state.popups,
+    )
+    val hasLoading = loadStates.any { it is HomeLoadState.Loading }
     Column(Modifier.fillMaxSize()) {
-        val hasLoading = listOf(
-            state.home,
-            state.categories,
-            state.featuredProducts,
-            state.todayProducts,
-            state.discountedProducts,
-            state.recommendedProducts,
-            state.featuredBrands,
-            state.popups,
-        ).any { it is HomeLoadState.Loading }
-        if (hasLoading) CircularProgressIndicator(Modifier.padding(8.dp))
-        if (state.home is HomeLoadState.Error) HomeRetryRow("홈", viewModel::retryHome)
-        if (state.categories is HomeLoadState.Error) HomeRetryRow("카테고리", viewModel::retryCategories)
-        if (state.featuredProducts is HomeLoadState.Error) HomeRetryRow("대표 상품", viewModel::retryFeaturedProducts)
-        if (state.todayProducts is HomeLoadState.Error) HomeRetryRow("오늘의 상품", viewModel::retryTodayProducts)
-        if (state.discountedProducts is HomeLoadState.Error) HomeRetryRow("할인 상품", viewModel::retryDiscountedProducts)
-        if (state.recommendedProducts is HomeLoadState.Error) HomeRetryRow("추천 상품", viewModel::retryRecommendedProducts)
-        if (state.featuredBrands is HomeLoadState.Error) HomeRetryRow("대표 브랜드", viewModel::retryFeaturedBrands)
-        if (state.popups is HomeLoadState.Error) HomeRetryRow("팝업", viewModel::retryPopups)
+        if (shouldShowHomeStatusSlot(state)) {
+            Column(
+                Modifier.statusBarsPadding().padding(horizontal = EumSpacing.pageGutter),
+                verticalArrangement = Arrangement.spacedBy(EumSpacing.x8),
+            ) {
+                if (hasLoading) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(EumSpacing.x8)) {
+                        CircularProgressIndicator()
+                        Text("홈 정보를 불러오는 중입니다.")
+                    }
+                }
+                if (state.home is HomeLoadState.Error) HomeRetryRow("홈", viewModel::retryHome)
+                if (state.categories is HomeLoadState.Error) HomeRetryRow("카테고리", viewModel::retryCategories)
+                if (state.featuredProducts is HomeLoadState.Error) HomeRetryRow("대표 상품", viewModel::retryFeaturedProducts)
+                if (state.todayProducts is HomeLoadState.Error) HomeRetryRow("오늘의 상품", viewModel::retryTodayProducts)
+                if (state.discountedProducts is HomeLoadState.Error) HomeRetryRow("할인 상품", viewModel::retryDiscountedProducts)
+                if (state.recommendedProducts is HomeLoadState.Error) HomeRetryRow("추천 상품", viewModel::retryRecommendedProducts)
+                if (state.featuredBrands is HomeLoadState.Error) HomeRetryRow("대표 브랜드", viewModel::retryFeaturedBrands)
+                if (state.popups is HomeLoadState.Error) HomeRetryRow("팝업", viewModel::retryPopups)
+            }
+        }
         ExistingHomeRoute(
             categories = categories,
             recommendedProducts = recommended,
@@ -92,6 +106,7 @@ fun HomeRoute(
             onHeroAction = { action ->
                 if (action == HomeHeroActionId.BrowseProducts) onSeeProductsClick("all")
             },
+            onMenuClick = onMenuClick,
             onServerDestinationClick = { destination ->
                 when {
                     destination == "/discounts" -> onSeeProductsClick("discounted")
@@ -142,6 +157,17 @@ fun HomeRoute(
         )
     }
 }
+
+internal fun shouldShowHomeStatusSlot(state: HomeUiState): Boolean = listOf(
+    state.home,
+    state.categories,
+    state.featuredProducts,
+    state.todayProducts,
+    state.discountedProducts,
+    state.recommendedProducts,
+    state.featuredBrands,
+    state.popups,
+).any { it is HomeLoadState.Loading || it is HomeLoadState.Error }
 
 @Composable
 private fun HomeRetryRow(label: String, onRetry: () -> Unit) {

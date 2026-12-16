@@ -25,9 +25,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.nativelap.eumshoppingmall.core.domain.AddressInput
+import com.nativelap.eumshoppingmall.feature.account.R
 import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountPage
 import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountUiState
 import com.nativelap.eumshoppingmall.ui.theme.EumSpacing
@@ -40,7 +42,7 @@ fun AccountScreen(
     actions: AccountScreenActions,
     onBack: () -> Unit,
     onOpenPage: (AccountPage) -> Unit = {},
-    onLogout: () -> Unit = {},
+    onLogout: suspend () -> Unit = {},
     socialAvailability: Map<String, Boolean> = emptyMap(),
     onLinkSocial: suspend (String) -> String? = { null },
 ) {
@@ -61,6 +63,8 @@ fun AccountScreen(
     var isDefaultAddress by rememberSaveable { mutableStateOf(false) }
     var editingAddressId by rememberSaveable { mutableStateOf<Long?>(null) }
     var withdrawalPassword by remember { mutableStateOf("") }
+    var logoutFailed by rememberSaveable { mutableStateOf(false) }
+    var logoutInProgress by rememberSaveable { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -123,7 +127,29 @@ fun AccountScreen(
                             newPassword = ""
                         }) { Text("비밀번호 변경") }
                     }
-                    item { OutlinedButton(onClick = onLogout) { Text("로그아웃") } }
+                    item {
+                        OutlinedButton(
+                            enabled = !logoutInProgress,
+                            onClick = {
+                                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                                    logoutFailed = false
+                                    logoutInProgress = true
+                                    try {
+                                        onLogout()
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        logoutFailed = true
+                                    } finally {
+                                        logoutInProgress = false
+                                    }
+                                }
+                            },
+                        ) { Text("로그아웃") }
+                        if (logoutFailed) {
+                            Text(stringResource(R.string.account_logout_error), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                 }
             }
 

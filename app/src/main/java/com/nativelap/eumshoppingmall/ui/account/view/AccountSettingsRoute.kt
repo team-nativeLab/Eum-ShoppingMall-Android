@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountSettingUiModel
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountSettingsScreenEvent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 /**
@@ -68,7 +69,7 @@ fun AccountSettingsRoute(
 
                 AccountSettingsScreenEvent.LogoutConfirmed -> if (!isLoggingOut) {
                     isLoggingOut = true
-                    scope.launch {
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
                             onLogoutConfirmed()
                         } catch (cancelled: CancellationException) {

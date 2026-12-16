@@ -31,9 +31,8 @@ fun networkModule(
     }
     single<ApiService>(named(AUTHENTICATED_API_SERVICE)) {
         val store = get<SecureTokenStore>()
-        val authenticator = TokenRefreshAuthenticator(store, get<ApiService>(), get())
         get<AuthenticatedRetrofitFactory>(named(AUTHENTICATED_RETROFIT_FACTORY))
-            .create(store, authenticator)
+            .create(store)
             .create(ApiService::class.java)
     }
     single<AccountApiService> {
