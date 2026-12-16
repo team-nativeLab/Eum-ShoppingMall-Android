@@ -56,6 +56,7 @@ import com.nativelap.eumshoppingmall.ui.catalog.CatalogSearchRoute
 import com.nativelap.eumshoppingmall.ui.catalog.QuickCartGate
 import com.nativelap.eumshoppingmall.ui.catalog.clearedIfShown
 import com.nativelap.eumshoppingmall.ui.catalog.formatWonLabel
+import com.nativelap.eumshoppingmall.ui.catalog.rememberCartAddSnackbarHostState
 import com.nativelap.eumshoppingmall.ui.catalog.resolveHomeQuickCartLine
 import com.nativelap.eumshoppingmall.ui.catalog.resolveQuickCartLine
 import com.nativelap.eumshoppingmall.ui.catalog.saveAddToCartLines
@@ -73,6 +74,7 @@ import com.nativelap.eumshoppingmall.ui.common.EumBottomBarMetrics
 import com.nativelap.eumshoppingmall.ui.common.EumSnackbarHost
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 import com.nativelap.eumshoppingmall.ui.common.clearFocusOnTap
+import com.nativelap.eumshoppingmall.ui.common.rememberFavoriteToggles
 import com.nativelap.eumshoppingmall.ui.company.CompanyIntroRoute
 import com.nativelap.eumshoppingmall.ui.events.EventListRoute
 import com.nativelap.eumshoppingmall.ui.favorites.FavoritesRoute
@@ -88,6 +90,9 @@ import com.nativelap.eumshoppingmall.ui.support.CustomerSupportRoute
 import com.nativelap.eumshoppingmall.ui.support.InquiryHistoryRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogRoute as ApiCatalogRoute
+import com.nativelap.eumshoppingmall.feature.events.EventsRoute as ApiEventsRoute
+import com.nativelap.eumshoppingmall.feature.home.HomeRoute as ApiHomeRoute
 
 private val ClaimSubmissionDescriptionsSaver = listSaver<Map<String, String>, String>(
     save = { descriptions -> descriptions.entries.flatMap { entry -> listOf(entry.key, entry.value) } },
@@ -233,6 +238,38 @@ fun EumMainNavDisplay(
     val quickAddHomeProduct: (HomeProductUiModel) -> Unit = { product ->
         resolveHomeQuickCartLine(product, defaultOptionLabel)?.let(addQuickCartLine)
     }
+    val discoveryFavoriteToggles = rememberFavoriteToggles(
+        initialFavoriteIds = emptySet(),
+        isLoggedIn = loginSession.isLoggedIn,
+        onLoginRequired = entryContext::openLogin,
+    )
+    val quickAddDiscoveryProduct: (com.nativelap.eumshoppingmall.core.model.DiscoveryProduct) -> Unit = { product ->
+        if (!loginSession.isLoggedIn) {
+            entryContext.openLogin()
+        } else {
+            val catalogProduct = CatalogProductUiModel(
+                id = product.id.toString(),
+                name = product.name,
+                price = when {
+                    product.priceVisible == false -> com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel.Undisclosed
+
+                    product.price != null -> product.price?.let { currentPrice ->
+                        com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel.Available(
+                            currentLabel = formatWonLabel(currentPrice),
+                            originalLabel = product.listPrice?.let(::formatWonLabel),
+                            unitPriceWon = currentPrice,
+                        )
+                    } ?: com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel.Unknown
+
+                    else -> com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel.Unknown
+                },
+                imageUrl = product.imageUrl,
+                isSoldOut = product.soldOut == true || product.status == "SOLD_OUT",
+                hasOptions = product.optionRequired,
+            )
+            quickAddToCart(catalogProduct)
+        }
+    }
 
     // 맨 위가 인증 화면일 때만 세션을 갱신하고 이동한다. 늦게 도착한 성공 콜백이 세션만 바꾸는 불일치를 막는다.
     fun completeAuthentication(): Boolean {
@@ -249,58 +286,70 @@ fun EumMainNavDisplay(
         destinationForCategoryIfAvailable(categoryId, screenDataProvider.productList(categoryId))
             ?.let { destination -> navigator.push(destination) }
     }
-    val entryProvider = remember(navigationState, navigator, screenDataProvider, addressSelection, entryContext, loginSession, onAddToCart, showUnavailableAction, signedInFallbackName) {
+    val entryProvider = remember(
+        navigationState,
+        navigator,
+        screenDataProvider,
+        addressSelection,
+        entryContext,
+        loginSession,
+        onAddToCart,
+        showUnavailableAction,
+        signedInFallbackName,
+        quickAddHomeProduct,
+    ) {
         entryProvider<NavKey> {
             entry<EumDestination.Home> {
-                HomeRoute(
-                    // 홈 카테고리는 카테고리 탭과 같은 공통 정의를 쓰고, 고르면 그 카테고리 상품 목록으로 간다.
-                    categories = remember { CatalogCategoryDefinitions.homeItems() },
-                    recommendedProducts = remember { screenDataProvider.homeRecommendedProducts() },
-                    todayProducts = remember { screenDataProvider.homeTodayProducts() },
-                    discountProducts = remember { screenDataProvider.homeDiscountProducts() },
-                    bestSellerProducts = remember { screenDataProvider.homeBestSellerProducts() },
-                    cartItemCount = currentCartItemCount,
-                    selectedTab = MainNavigationTab.Home,
-                    // 홈 검색바는 검색 탭 루트를 연다. navigateToTab은 탭의 이전 기록(검색 결과)을 되살리므로 쓰지 않는다.
-                    // 옛 공유 검색어는 홈에 넘기지 않는다.
-                    onSearchFieldClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Search) },
-                    onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id)) },
-                    onCategoryClick = { category -> openCategory(category.id) },
-                    onHeroAction = { action -> navigator.push(destinationForHomeHeroAction(action)) },
-                    onMenuClick = { navigator.push(EumDestination.Drawer) },
-                    onSeeProductsClick = { preset -> navigator.push(EumDestination.ProductList(preset = preset)) },
+                ApiHomeRoute(
+                    onCategoryClick = { category -> navigator.push(EumDestination.ProductList(categoryId = category.id.toString())) },
+                    onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id.toString())) },
+                    onSearchClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Search) },
+                    onBrandClick = { brand -> navigator.push(EumDestination.BrandDetail(brand.id.toString())) },
+                    onSeeProductsClick = { collection ->
+                        val preset = when (collection) {
+                            "featured" -> com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.Best
+                            "today" -> com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.Today
+                            "discounted" -> com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.Discount
+                            else -> com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.All
+                        }
+                        navigator.push(EumDestination.ProductList(preset = preset))
+                    },
+                    onEventsClick = { navigator.push(EumDestination.EventList) },
+                    onQuickAddToCart = quickAddHomeProduct,
                     isFavoriteAllowed = loginSession.isLoggedIn,
                     onFavoriteBlocked = entryContext::openLogin,
-                    onNavigationSelected = navigator::navigateToTab,
-                    isLoggedIn = loginSession.isLoggedIn,
-                    onLoginRequired = entryContext::openLogin,
-                    onQuickAddToCart = quickAddHomeProduct,
-                    cartAddOutcome = currentCartAddOutcome,
-                    onCartAddOutcomeChange = { outcome -> cartAddOutcome = outcome },
-                    onCartClick = { navigator.navigateToTab(MainNavigationTab.Cart) },
-                    onCartLoginRequired = entryContext::openLoginForCart,
+                    snackbarHostState = rememberCartAddSnackbarHostState(
+                        cartAddOutcome = currentCartAddOutcome,
+                        onCartAddOutcomeChange = { outcome -> cartAddOutcome = outcome },
+                        onCartClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Cart) },
+                    ),
                 )
             }
             entry<EumDestination.Categories> {
-                CatalogCategoryRoute(
-                    uiModel = remember { screenDataProvider.categoryScreen() },
-                    selectedTab = MainNavigationTab.Categories,
-                    cartItemCount = currentCartItemCount,
-                    onTabSelected = navigator::navigateToTab,
+                ApiCatalogRoute(
+                    onCategoryClick = { category -> navigator.push(EumDestination.ProductList(categoryId = category.id.toString())) },
+                    onBrandClick = { brand -> navigator.push(EumDestination.BrandDetail(brand.id.toString())) },
+                    onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id.toString())) },
                     onSearchClick = { navigator.navigateToTab(MainNavigationTab.Search) },
                     onMenuClick = { navigator.push(EumDestination.Drawer) },
-                    onCategoryClick = { categoryId -> openCategory(categoryId) },
-                    onBrandClick = { brandId -> navigator.push(EumDestination.BrandDetail(brandId)) },
+                    onViewAllClick = { navigator.push(EumDestination.ProductList()) },
+                    onTabSelected = navigator::navigateToTab,
                 )
             }
             entry<EumDestination.Search> {
-                CatalogSearchRoute(
-                    uiModel = remember { screenDataProvider.searchScreen() },
-                    selectedTab = MainNavigationTab.Search,
-                    cartItemCount = currentCartItemCount,
+                ApiCatalogRoute(
+                    mode = com.nativelap.eumshoppingmall.feature.catalog.CatalogEntryMode.Search,
+                    onCategoryClick = { category -> navigator.push(EumDestination.ProductList(categoryId = category.id.toString())) },
+                    onBrandClick = { brand -> navigator.push(EumDestination.BrandDetail(brand.id.toString())) },
+                    onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id.toString())) },
+                    onQuickAddToCart = quickAddDiscoveryProduct,
+                    isFavorite = discoveryFavoriteToggles::isFavorite,
+                    onFavoriteToggled = discoveryFavoriteToggles::toggle,
+                    onQuickAddRejected = entryContext::openLogin,
+                    onPopularSearchClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Search) },
+                    onInquiryClick = { entryContext.open(EumDestination.InquiryWrite()) },
+                    onSearchSubmit = { query -> navigator.push(EumDestination.SearchResults(query)) },
                     onTabSelected = navigator::navigateToTab,
-                    onSearch = { query -> navigator.push(EumDestination.SearchResults(query)) },
-                    onCancel = { navigator.goBack() },
                     onMenuClick = { navigator.push(EumDestination.Drawer) },
                 )
             }
@@ -424,47 +473,43 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.ProductList> { destination ->
-                CatalogProductListRoute(
-                    uiModel = remember(destination) { screenDataProvider.productList(destination.categoryId, destination.preset) },
-                    selectedTab = LocalEumOwnerTab.current,
-                    cartItemCount = currentCartItemCount,
-                    onTabSelected = navigator::navigateToTab,
+                ApiCatalogRoute(
+                    initialCategoryId = destination.categoryId?.toLongOrNull(),
+                    initialCollection = when (destination.preset) {
+                        com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.Best -> "featured"
+                        com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.Today -> "today"
+                        com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset.Discount -> "discounted"
+                        else -> null
+                    },
+                    onCategoryClick = { category -> navigator.push(EumDestination.ProductList(categoryId = category.id.toString())) },
+                    onBrandClick = { brand -> navigator.push(EumDestination.BrandDetail(brand.id.toString())) },
+                    onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id.toString())) },
+                    onQuickAddToCart = quickAddDiscoveryProduct,
+                    isFavorite = discoveryFavoriteToggles::isFavorite,
+                    onFavoriteToggled = discoveryFavoriteToggles::toggle,
+                    onQuickAddRejected = entryContext::openLogin,
                     onBackClick = { navigator.goBack() },
                     onSearchClick = { navigator.navigateToTab(MainNavigationTab.Search) },
-                    onProductClick = { productId -> navigator.push(EumDestination.ProductDetail(productId)) },
-                    isLoggedIn = loginSession.isLoggedIn,
-                    onLoginRequired = entryContext::openLogin,
-                    onQuickAddToCart = quickAddToCart,
-                    cartAddOutcome = currentCartAddOutcome,
-                    onCartAddOutcomeChange = { outcome -> cartAddOutcome = outcome },
-                    onCartClick = { navigator.navigateToTab(MainNavigationTab.Cart) },
-                    onCartLoginRequired = entryContext::openLoginForCart,
+                    onTabSelected = navigator::navigateToTab,
                 )
             }
             entry<EumDestination.SearchResults> { destination ->
-                CatalogSearchResultsRoute(
-                    uiModel = remember(destination) { screenDataProvider.searchResults(destination.query) },
-                    selectedTab = LocalEumOwnerTab.current,
-                    cartItemCount = currentCartItemCount,
-                    onTabSelected = navigator::navigateToTab,
+                ApiCatalogRoute(
+                    initialQuery = destination.query,
+                    mode = com.nativelap.eumshoppingmall.feature.catalog.CatalogEntryMode.SearchResults,
+                    onCategoryClick = { category -> navigator.push(EumDestination.ProductList(categoryId = category.id.toString())) },
+                    onBrandClick = { brand -> navigator.push(EumDestination.BrandDetail(brand.id.toString())) },
+                    onProductClick = { product -> navigator.push(EumDestination.ProductDetail(product.id.toString())) },
+                    onQuickAddToCart = quickAddDiscoveryProduct,
+                    isFavorite = discoveryFavoriteToggles::isFavorite,
+                    onFavoriteToggled = discoveryFavoriteToggles::toggle,
+                    onQuickAddRejected = entryContext::openLogin,
                     onBackClick = { navigator.goBack() },
-                    onPopularSearchClick = { navigator.navigateToTab(MainNavigationTab.Search) },
-                    onSearch = { query ->
-                        navigator.replaceTop(EumDestination.SearchResults(query))
-                    },
-                    onProductClick = { productId -> navigator.push(EumDestination.ProductDetail(productId)) },
+                    onSearchClick = { navigator.navigateToTab(MainNavigationTab.Search) },
+                    onSearchSubmit = { query -> navigator.push(EumDestination.SearchResults(query)) },
+                    onTabSelected = navigator::navigateToTab,
+                    onPopularSearchClick = { navigator.closeTopAndOpenTabRoot(MainNavigationTab.Search) },
                     onInquiryClick = { entryContext.open(EumDestination.InquiryWrite()) },
-                    isLoggedIn = loginSession.isLoggedIn,
-                    onLoginRequired = entryContext::openLogin,
-                    // 검색을 비우면 옛 결과를 홈 백스택에 남기지 않고 검색 탭 루트로 돌아간다.
-                    onSearchCleared = {
-                        navigator.closeTopAndOpenTabRoot(MainNavigationTab.Search)
-                    },
-                    onQuickAddToCart = quickAddToCart,
-                    cartAddOutcome = currentCartAddOutcome,
-                    onCartAddOutcomeChange = { outcome -> cartAddOutcome = outcome },
-                    onCartClick = { navigator.navigateToTab(MainNavigationTab.Cart) },
-                    onCartLoginRequired = entryContext::openLoginForCart,
                 )
             }
             entry<EumDestination.ProductDetail> { destination ->
@@ -648,11 +693,7 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.EventList> {
-                EventListRoute(
-                    events = remember { screenDataProvider.events() },
-                    onBackClick = { navigator.goBack() },
-                    onEventClick = { eventId -> navigator.push(EumDestination.EventDetail(eventId)) },
-                )
+                ApiEventsRoute(onBackClick = { navigator.goBack() }, onEventClick = { eventId -> navigator.push(EumDestination.EventDetail(eventId.toString())) })
             }
             entry<EumDestination.CompanyIntro> {
                 CompanyIntroRoute(
@@ -694,7 +735,11 @@ fun EumMainNavDisplay(
             addOrderEntries(entryContext, addressSelection)
             addSupportEntries(entryContext)
             addPolicyEntries(entryContext)
-            addCatalogDetailEntries(entryContext)
+            addCatalogDetailEntries(
+                entryContext,
+                isFavorite = discoveryFavoriteToggles::isFavorite,
+                onFavoriteToggled = discoveryFavoriteToggles::toggle,
+            )
         }
     }
     Box(modifier = modifier.clearFocusOnTap()) {

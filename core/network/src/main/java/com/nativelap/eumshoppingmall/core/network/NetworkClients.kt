@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.core.network
 
+import android.util.Log
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -24,7 +25,14 @@ object NetworkClients {
         .configureTimeouts(connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis)
         .apply {
             if (enableLogging) {
-                addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+                addInterceptor(
+                    HttpLoggingInterceptor { message ->
+                        val redactedMessage = message.replace(Regex("https?://\\S+")) { match ->
+                            match.value.substringBefore('?') + if ('?' in match.value) "?[REDACTED]" else ""
+                        }
+                        Log.d("EumNetwork", redactedMessage)
+                    }.apply { level = HttpLoggingInterceptor.Level.BASIC },
+                )
             }
         }
         .build()

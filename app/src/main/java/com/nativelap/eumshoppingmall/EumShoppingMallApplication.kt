@@ -7,6 +7,9 @@ import com.nativelap.eumshoppingmall.core.session.sessionModule
 import com.nativelap.eumshoppingmall.feature.account.accountModule
 import com.nativelap.eumshoppingmall.feature.auth.authModule
 import com.nativelap.eumshoppingmall.feature.auth.initializeAuthSdk
+import com.nativelap.eumshoppingmall.feature.catalog.catalogModule
+import com.nativelap.eumshoppingmall.feature.events.eventsModule
+import com.nativelap.eumshoppingmall.feature.home.homeModule
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +31,9 @@ class EumShoppingMallApplication : Application() {
                 dataModule,
                 startupModule,
                 sessionModule,
+                homeModule,
+                catalogModule,
+                eventsModule,
                 accountModule,
                 authModule,
                 module {

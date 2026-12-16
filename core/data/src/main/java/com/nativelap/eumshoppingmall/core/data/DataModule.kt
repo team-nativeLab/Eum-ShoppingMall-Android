@@ -4,6 +4,7 @@ import com.nativelap.eumshoppingmall.core.data.auth.AuthRemoteDataSource
 import com.nativelap.eumshoppingmall.core.data.auth.AuthRemoteDataSourceImpl
 import com.nativelap.eumshoppingmall.core.domain.AccountRepository
 import com.nativelap.eumshoppingmall.core.domain.AppConfigRepository
+import com.nativelap.eumshoppingmall.core.domain.DiscoveryUseCases
 import com.nativelap.eumshoppingmall.core.domain.auth.AuthRepository
 import com.nativelap.eumshoppingmall.core.network.AUTHENTICATED_API_SERVICE
 import com.nativelap.eumshoppingmall.core.network.AccountApiService
