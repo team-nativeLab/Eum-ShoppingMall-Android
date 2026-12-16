@@ -89,6 +89,7 @@ import com.nativelap.eumshoppingmall.ui.splash.SplashOverlay
 import com.nativelap.eumshoppingmall.ui.support.CustomerSupportRoute
 import com.nativelap.eumshoppingmall.ui.support.InquiryHistoryRoute
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogRoute as ApiCatalogRoute
 import com.nativelap.eumshoppingmall.feature.events.EventsRoute as ApiEventsRoute
@@ -182,11 +183,14 @@ fun EumMainNavDisplay(
             saveClaimSubmissionDescription,
             claimMockSubmissionDescriptionFormat,
             onLogout = {
+                // coordinator는 첫 네트워크 suspend 전에 보안 저장소를 비운다.
+                org.koin.mp.KoinPlatform.getKoin()
+                    .get<kotlinx.coroutines.CoroutineScope>(org.koin.core.qualifier.named(com.nativelap.eumshoppingmall.PROCESS_SCOPE))
+                    .launch(start = CoroutineStart.UNDISPATCHED) {
+                        runCatching { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.auth.AuthRepository>().logout() }
+                    }
                 loginSession.markLoggedOut()
                 navigator.clearSessionAndOpenHome()
-                org.koin.mp.KoinPlatform.getKoin().get<kotlinx.coroutines.CoroutineScope>(org.koin.core.qualifier.named(com.nativelap.eumshoppingmall.PROCESS_SCOPE)).launch {
-                    runCatching { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.auth.AuthRepository>().logout() }
-                }
             },
             onMarketingConsentWithdraw = { succeeded ->
                 orderScope.launch {
@@ -721,6 +725,15 @@ fun EumMainNavDisplay(
                     onClose = { navigator.goBack() },
                     onSignup = { navigator.push(EumDestination.Signup) },
                     onRecovery = { findsPassword -> navigator.push(EumDestination.AccountRecovery(findsPassword = findsPassword)) },
+                    onLegal = { type ->
+                        navigator.push(
+                            if (type == com.nativelap.eumshoppingmall.core.domain.auth.LegalDocumentType.Terms) {
+                                EumDestination.Terms
+                            } else {
+                                EumDestination.PrivacyPolicy
+                            },
+                        )
+                    },
                     onSocialSignupRequired = {},
                     loginNotice = if (destination.cartNotice) stringResource(R.string.login_required_for_cart) else null,
                 )

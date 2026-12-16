@@ -16,6 +16,8 @@ val kakaoNativeAppKey = localOAuthProperties.getProperty("kakao.native.app.key",
 val googleWebClientId = localOAuthProperties.getProperty("google.web.client.id", localOAuthProperties.getProperty("GOOGLE_SERVER_CLIENT_ID", "")).trim()
 val googleServerClientId = localOAuthProperties.getProperty("GOOGLE_SERVER_CLIENT_ID", googleWebClientId).trim()
 val releaseApiBaseUrl = providers.gradleProperty("releaseApiBaseUrl").orNull?.trim().orEmpty()
+val debugApiBaseUrl = "https://eum.https.gsmsv.site/"
+val debugApiHost = URI(debugApiBaseUrl).host
 fun buildConfigString(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 val validateReleaseApiBaseUrl = tasks.register("validateReleaseApiBaseUrl") {
@@ -39,6 +41,9 @@ val validateReleaseApiBaseUrl = tasks.register("validateReleaseApiBaseUrl") {
                 "releaseApiBaseUrl must use HTTPS, include a host and trailing slash, and omit credentials, query, and fragment.",
             )
         }
+        if (uri.host.equals(debugApiHost, ignoreCase = true)) {
+            throw GradleException("releaseApiBaseUrl must not use the Debug development API host.")
+        }
     }
 }
 
@@ -54,7 +59,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"https://eum.https.gsmsv.site/\"")
+        buildConfigField("String", "API_BASE_URL", buildConfigString(debugApiBaseUrl))
         buildConfigField("String", "KAKAO_NATIVE_APP_KEY", buildConfigString(kakaoNativeAppKey))
         buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", buildConfigString(googleServerClientId))
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", buildConfigString(googleWebClientId))

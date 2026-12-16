@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,6 +50,7 @@ fun AuthLoginScreen(
     onClose: () -> Unit,
     onSignup: () -> Unit,
     onRecovery: (Boolean) -> Unit,
+    onLegal: (LegalDocumentType) -> Unit,
     onSocialSignupRequired: () -> Unit,
     loginNotice: String? = null,
 ) {
@@ -106,7 +108,9 @@ fun AuthLoginScreen(
             AuthInput("이름", state.name, { viewModel.update { copy(name = it) } })
             AuthInput("휴대폰 (선택)", state.phone, { viewModel.update { copy(phone = it) } }, KeyboardType.Phone)
             ConsentRow("이용약관 동의 (필수)", state.terms) { viewModel.update { copy(terms = it) } }
+            TextButton(onClick = { onLegal(LegalDocumentType.Terms) }) { Text(stringResource(R.string.auth_social_signup_terms_view)) }
             ConsentRow("개인정보 처리방침 동의 (필수)", state.privacy) { viewModel.update { copy(privacy = it) } }
+            TextButton(onClick = { onLegal(LegalDocumentType.Privacy) }) { Text(stringResource(R.string.auth_social_signup_privacy_view)) }
             ConsentRow("마케팅 정보 수신 동의 (선택)", state.marketing) { viewModel.update { copy(marketing = it) } }
             Button(onClick = { viewModel.completeSocialSignup(onSignedIn) }, enabled = state.terms && state.privacy && !state.busy) { Text("가입 완료") }
         }
