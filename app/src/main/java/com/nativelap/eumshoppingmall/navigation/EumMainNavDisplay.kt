@@ -364,6 +364,8 @@ fun EumMainNavDisplay(
                         navigator.push(EumDestination.ProductList(preset = preset))
                     },
                     onEventsClick = { navigator.push(EumDestination.EventList) },
+                    onMenuClick = { navigator.push(EumDestination.Drawer) },
+                    onNavigationSelected = navigator::navigateToTab,
                     onQuickAddToCart = quickAddHomeProduct,
                     isFavoriteAllowed = loginSession.isLoggedIn,
                     onFavoriteBlocked = entryContext::openLogin,
