@@ -1,16 +1,18 @@
 package com.nativelap.eumshoppingmall.debuggallery
 
 private const val UI_PACKAGE = "com.nativelap.eumshoppingmall.ui."
+private const val EVENT_PACKAGE = "com.nativelap.eumshoppingmall.feature.events."
 
 private fun entry(
     code: String,
     name: String,
     fileClass: String,
     previewFunction: String,
+    classPrefix: String = UI_PACKAGE,
 ) = GalleryScreenEntry(
     id = code,
     title = "$code $name",
-    preview = PreviewRef(UI_PACKAGE + fileClass, previewFunction),
+    preview = PreviewRef(classPrefix + fileClass, previewFunction),
 )
 
 /**
@@ -147,8 +149,8 @@ object GalleryRegistry {
             entry("A-52", "신청 철회 확인", "orders.OrderRequestPreviewsKt", "WithdrawalConfirmPreview"),
             entry("A-53", "신청 철회 완료", "orders.OrderRequestPreviewsKt", "WithdrawalCompletePreview"),
             entry("A-54", "반려 사유", "orders.OrderRequestPreviewsKt", "RejectionReasonPreview"),
-            entry("A-54-2", "이벤트 목록", "events.EventListScreenKt", "EventListScreenPreview"),
-            entry("A-55", "이벤트 상세", "events.EventDetailScreenKt", "EventDetailScreenPreview"),
+            entry("A-54-2", "이벤트 목록", "EventScreenPreviewsKt", "EventListScreenPreview", EVENT_PACKAGE),
+            entry("A-55", "이벤트 상세", "EventScreenPreviewsKt", "EventDetailScreenPreview", EVENT_PACKAGE),
             entry("A-56", "마케팅 동의", "policy.MarketingConsentScreenKt", "MarketingConsentScreenPreview"),
             entry("A-57", "오픈소스 라이선스", "policy.OpenSourceLicensesScreenKt", "OpenSourceLicensesScreenPreview"),
         )
