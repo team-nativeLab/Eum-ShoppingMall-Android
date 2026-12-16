@@ -1,9 +1,10 @@
 package com.nativelap.eumshoppingmall.core.data
 
 import com.nativelap.eumshoppingmall.core.domain.AuthResult
-import com.nativelap.eumshoppingmall.core.domain.auth.LogoutUseCase
 import com.nativelap.eumshoppingmall.core.network.ApiAuthResult
 import com.nativelap.eumshoppingmall.core.network.ApiSocialSignupRequest
+import com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator
+import com.nativelap.eumshoppingmall.core.network.auth.ApiTokenPair
 import com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus
@@ -29,16 +30,16 @@ class AppAuthSessionCoordinationTest {
         withTimeout(5_000) {
             val store = CoordinatedTokenStore()
             val remote = CoordinatedAuthRemote().apply { refreshGate = CompletableDeferred() }
-            val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+            val auth = coordinatedAuth(remote, store)
             val refresh = async(start = CoroutineStart.UNDISPATCHED) { auth.refreshSession(1L) }
             remote.refreshEntered.await()
-            val logout = async(start = CoroutineStart.UNDISPATCHED) { LogoutUseCase(AuthRepositoryImpl(auth))() }
+            val logout = async(start = CoroutineStart.UNDISPATCHED) { auth.logout() }
 
             remote.refreshGate!!.complete(Unit)
 
-            assertFalse(refresh.await())
+            assertTrue(refresh.await())
             logout.await()
-            assertEquals(listOf("access-0" to "refresh-0", "access-1" to "refresh-1"), remote.logouts)
+            assertEquals(listOf("access-1" to "refresh-1"), remote.logouts)
             assertNull(store.accessToken())
         }
     }
@@ -48,7 +49,7 @@ class AppAuthSessionCoordinationTest {
         withTimeout(5_000) {
             val store = CoordinatedTokenStore()
             val remote = CoordinatedAuthRemote().apply { logoutGate = CompletableDeferred() }
-            val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+            val auth = coordinatedAuth(remote, store)
             val logout = async(start = CoroutineStart.UNDISPATCHED) { auth.logout() }
             remote.logoutEntered.await()
             val refresh = async(start = CoroutineStart.UNDISPATCHED) { auth.refreshSession(1L) }
@@ -67,7 +68,7 @@ class AppAuthSessionCoordinationTest {
         withTimeout(5_000) {
             val store = CoordinatedTokenStore()
             val remote = CoordinatedAuthRemote().apply { logoutGate = CompletableDeferred() }
-            val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+            val auth = coordinatedAuth(remote, store)
             val logout = async(start = CoroutineStart.UNDISPATCHED) { auth.logout() }
             remote.logoutEntered.await()
             val login = async(start = CoroutineStart.UNDISPATCHED) { auth.login("new", charArrayOf('p')) }
@@ -86,10 +87,10 @@ class AppAuthSessionCoordinationTest {
         withTimeout(5_000) {
             val store = CoordinatedTokenStore()
             val remote = CoordinatedAuthRemote().apply { loginGate = CompletableDeferred() }
-            val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+            val auth = coordinatedAuth(remote, store)
             val login = async(start = CoroutineStart.UNDISPATCHED) { auth.login("new", charArrayOf('p')) }
             remote.loginEntered.await()
-            val logout = async(start = CoroutineStart.UNDISPATCHED) { LogoutUseCase(AuthRepositoryImpl(auth))() }
+            val logout = async(start = CoroutineStart.UNDISPATCHED) { auth.logout() }
             val refresh = async(start = CoroutineStart.UNDISPATCHED) { auth.refreshSession(1L) }
 
             remote.loginGate!!.complete(Unit)
@@ -108,7 +109,7 @@ class AppAuthSessionCoordinationTest {
         withTimeout(5_000) {
             val store = CoordinatedTokenStore()
             val remote = CoordinatedAuthRemote().apply { refreshGate = CompletableDeferred() }
-            val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+            val auth = coordinatedAuth(remote, store)
             val refresh = async(start = CoroutineStart.UNDISPATCHED) { auth.refreshSession(1L) }
             remote.refreshEntered.await()
             val logout = launch(start = CoroutineStart.UNDISPATCHED) { auth.logout() }
@@ -117,7 +118,7 @@ class AppAuthSessionCoordinationTest {
             refresh.await()
             logout.cancelAndJoin()
 
-            assertEquals(listOf("access-0" to "refresh-0", "access-1" to "refresh-1"), remote.logouts)
+            assertEquals(listOf("access-1" to "refresh-1"), remote.logouts)
             assertNull(store.accessToken())
         }
     }
@@ -127,7 +128,7 @@ class AppAuthSessionCoordinationTest {
         withTimeout(5_000) {
             val store = CoordinatedTokenStore()
             val remote = CoordinatedAuthRemote()
-            val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+            val auth = coordinatedAuth(remote, store)
             val entered = CompletableDeferred<Unit>()
             val finish = CompletableDeferred<Unit>()
             val withdrawal = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -143,6 +144,32 @@ class AppAuthSessionCoordinationTest {
             finish.complete(Unit)
             withdrawal.join()
             assertEquals("new-access", store.accessToken())
+        }
+    }
+
+    @Test
+    fun withdrawalCompletionDoesNotInvalidateNewCoordinatorSession() = runBlocking {
+        withTimeout(5_000) {
+            val store = CoordinatedTokenStore()
+            val coordinator = TokenRefreshCoordinator(store, { error("unused") })
+            val entered = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            val withdrawal = async(start = CoroutineStart.UNDISPATCHED) {
+                withdrawAndClearSession(
+                    store,
+                    clear = coordinator::expireSessionIfGenerationMatches,
+                    withdraw = {
+                        entered.complete(Unit)
+                        finish.await()
+                    },
+                )
+            }
+            entered.await()
+            coordinator.saveTokens(ApiTokenPair("new-access", 60, "new-refresh", 120))
+            finish.complete(Unit)
+            withdrawal.await()
+            assertEquals("new-access", store.accessToken())
+            assertEquals("new-access", coordinator.accessToken())
         }
     }
 
@@ -173,15 +200,30 @@ class AppAuthSessionCoordinationTest {
     fun logoutFailureStillClearsLocalSession() = runBlocking {
         val store = CoordinatedTokenStore()
         val remote = CoordinatedAuthRemote().apply { logoutFailure = IOException("timeout") }
-        val auth = AppAuthRepositoryImpl(remote, store, SessionExpiredEventBus())
+        val auth = coordinatedAuth(remote, store)
 
         assertTrue(runCatching { auth.logout() }.exceptionOrNull() is IOException)
         assertNull(store.accessToken())
     }
 }
 
+private fun coordinatedAuth(remote: CoordinatedAuthRemote, store: CoordinatedTokenStore): AppAuthRepositoryImpl {
+    val events = SessionExpiredEventBus()
+    val coordinator = TokenRefreshCoordinator(store, { refreshToken ->
+        val refreshed = remote.refresh(refreshToken)
+        ApiTokenPair(
+            requireNotNull(refreshed.accessToken),
+            requireNotNull(refreshed.expiresIn),
+            requireNotNull(refreshed.refreshToken),
+            requireNotNull(refreshed.refreshTokenExpiresIn),
+        )
+    }, events)
+    return AppAuthRepositoryImpl(remote, store, events, coordinator)
+}
+
 private class CoordinatedTokenStore : SecureTokenStore {
     override val sessionState = MutableStateFlow(true)
+    override val hasSession = sessionState
     private var tokens: SessionTokens? = SessionTokens("access-0", 100, "refresh-0", Long.MAX_VALUE)
     private var generation = 1L
 

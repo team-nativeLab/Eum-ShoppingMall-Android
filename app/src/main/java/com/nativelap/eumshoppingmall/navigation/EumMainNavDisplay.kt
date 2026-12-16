@@ -40,6 +40,7 @@ import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.data.local.CartLineReplaceResult
 import com.nativelap.eumshoppingmall.feature.account.view.AccountRoute
 import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountPage
+import com.nativelap.eumshoppingmall.feature.auth.AuthLoginScreen
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogDetailFeatureRoute
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogDetailState
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogFeatureViewModel
@@ -51,10 +52,7 @@ import com.nativelap.eumshoppingmall.feature.support.view.SupportApiHomeRoute
 import com.nativelap.eumshoppingmall.ui.account.view.AccountDrawerRoute
 import com.nativelap.eumshoppingmall.ui.account.view.AccountHomeNavigationAdapter
 import com.nativelap.eumshoppingmall.ui.auth.SocialCredentialProvider
-import com.nativelap.eumshoppingmall.ui.auth.createAccountService
-import com.nativelap.eumshoppingmall.ui.auth.createLoginAuthenticator
 import com.nativelap.eumshoppingmall.ui.auth.findActivity
-import com.nativelap.eumshoppingmall.ui.auth.view.AuthLoginRoute
 import com.nativelap.eumshoppingmall.ui.benefits.CouponRoute
 import com.nativelap.eumshoppingmall.ui.benefits.PointsRoute
 import com.nativelap.eumshoppingmall.ui.cart.view.CartRoute
@@ -102,7 +100,10 @@ import com.nativelap.eumshoppingmall.ui.orders.viewmodel.OrderRequestType
 import com.nativelap.eumshoppingmall.ui.recent.RecentProductsRoute
 import com.nativelap.eumshoppingmall.ui.screendata.ShoppingScreenDataProvider
 import com.nativelap.eumshoppingmall.ui.splash.SplashOverlay
+import com.nativelap.eumshoppingmall.ui.support.CustomerSupportRoute
+import com.nativelap.eumshoppingmall.ui.support.InquiryHistoryRoute
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogRoute as ApiCatalogRoute
@@ -141,11 +142,21 @@ fun EumMainNavDisplay(
 ) {
     val navigationState = rememberEumMainNavigationState()
     val navigator = remember(navigationState) { EumMainNavigator(navigationState) }
+    val loginSession = rememberEumLoginSession()
+    val restoreSession = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.auth.RestoreSessionUseCase>() }
+    var sessionRestoreCompleted by remember { mutableStateOf(false) }
+    var previousLoginState by remember { mutableStateOf(false) }
+    LaunchedEffect(restoreSession, navigator, loginSession) {
+        val restored = runCatching { restoreSession() }.getOrDefault(false)
+        loginSession.restoreSession(restored)
+        if (!restored) navigator.clearSessionAndOpenHome()
+        sessionRestoreCompleted = true
+    }
     val tokenStore = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SecureTokenStore>() }
-    val loginSession = rememberEumLoginSession(tokenStore.hasValidSession())
-    var previousLoginState by remember { mutableStateOf(loginSession.isLoggedIn) }
     LaunchedEffect(tokenStore) {
-        tokenStore.sessionState.collect { loginSession.updateSessionState(tokenStore.hasValidSession()) }
+        tokenStore.sessionState.collect { active ->
+            if (sessionRestoreCompleted) loginSession.updateSessionState(active)
+        }
     }
     val sessionExpiredEvents = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus>() }
     LaunchedEffect(sessionExpiredEvents, navigator, loginSession) {
@@ -153,17 +164,18 @@ fun EumMainNavDisplay(
             if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
                 loginSession.markLoggedOut()
                 navigator.clearSessionAndOpenHome()
+                sessionRestoreCompleted = true
             }
         }
     }
-    val loginAuthenticator = remember { createLoginAuthenticator() }
     val socialCredentials = remember { SocialCredentialProvider(BuildConfig.GOOGLE_SERVER_CLIENT_ID, BuildConfig.KAKAO_NATIVE_APP_KEY) }
     val appAuthRepository = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository>() }
     val context = LocalContext.current
-    val accountService = remember { createAccountService() }
     val addressSelection = rememberEumAddressSelection()
     val snackbarHostState = remember { SnackbarHostState() }
     val signupWelcomeMessage = stringResource(R.string.flow_signup_welcome)
+    val marketingConsentWithdrawnMessage = stringResource(R.string.settings_marketing_updated)
+    val marketingConsentWithdrawFailedMessage = stringResource(R.string.settings_marketing_update_failed)
     val unavailableActionMessage = stringResource(R.string.flow_feature_unavailable)
     val logoutFailureMessage = stringResource(R.string.account_logout_failure)
     val claimMockSubmissionDescriptionFormat = stringResource(R.string.request_mock_submission_format)
@@ -194,16 +206,34 @@ fun EumMainNavDisplay(
             }
         }
     }
-    val entryContext = remember(navigator, loginSession, screenDataProvider, showUnavailableAction, showLogoutFailure, claimSubmissionDescriptions.value, saveClaimSubmissionDescription, claimMockSubmissionDescriptionFormat) {
+    val entryContext = remember(navigator, loginSession, screenDataProvider, showUnavailableAction, claimSubmissionDescriptions.value, saveClaimSubmissionDescription, claimMockSubmissionDescriptionFormat, orderScope, appAuthRepository, marketingConsentWithdrawnMessage, marketingConsentWithdrawFailedMessage) {
         EumEntryContext(
             navigator,
             loginSession,
             screenDataProvider,
             showUnavailableAction,
-            showLogoutFailure,
             claimSubmissionDescriptions.value,
             saveClaimSubmissionDescription,
             claimMockSubmissionDescriptionFormat,
+            onLogout = {
+                // coordinator는 첫 네트워크 suspend 전에 보안 저장소를 비운다.
+                org.koin.mp.KoinPlatform.getKoin()
+                    .get<kotlinx.coroutines.CoroutineScope>(org.koin.core.qualifier.named(com.nativelap.eumshoppingmall.PROCESS_SCOPE))
+                    .launch(start = CoroutineStart.UNDISPATCHED) {
+                        runCatching { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.domain.auth.AuthRepository>().logout() }
+                    }
+                loginSession.markLoggedOut()
+                navigator.clearSessionAndOpenHome()
+            },
+            onMarketingConsentWithdraw = { succeeded ->
+                orderScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(
+                        message = if (succeeded) marketingConsentWithdrawnMessage else marketingConsentWithdrawFailedMessage,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            },
         )
     }
     val favoriteToggles = rememberFavoriteToggles(
@@ -305,7 +335,18 @@ fun EumMainNavDisplay(
         destinationForCategoryIfAvailable(categoryId, screenDataProvider.productList(categoryId))
             ?.let { destination -> navigator.push(destination) }
     }
-    val entryProvider = remember(navigationState, navigator, screenDataProvider, addressSelection, entryContext, loginSession, loginAuthenticator, accountService, onAddToCart, showUnavailableAction, signedInFallbackName, quickAddHomeProduct) {
+    val entryProvider = remember(
+        navigationState,
+        navigator,
+        screenDataProvider,
+        addressSelection,
+        entryContext,
+        loginSession,
+        onAddToCart,
+        showUnavailableAction,
+        signedInFallbackName,
+        quickAddHomeProduct,
+    ) {
         entryProvider<NavKey> {
             entry<EumDestination.Home> {
                 ApiHomeRoute(
@@ -324,6 +365,7 @@ fun EumMainNavDisplay(
                     },
                     onEventsClick = { navigator.push(EumDestination.EventList) },
                     onMenuClick = { navigator.push(EumDestination.Drawer) },
+                    onNavigationSelected = navigator::navigateToTab,
                     onQuickAddToCart = quickAddHomeProduct,
                     isFavoriteAllowed = loginSession.isLoggedIn,
                     onFavoriteBlocked = entryContext::openLogin,
@@ -716,16 +758,7 @@ fun EumMainNavDisplay(
                     onOpenPage = { page -> entryContext.open(EumDestination.Account(page.name)) },
                     socialAvailability = mapOf("kakao" to socialCredentials.isAvailable("kakao"), "google" to socialCredentials.isAvailable("google")),
                     onLinkSocial = { provider -> context.findActivity()?.let { socialCredentials.tokenFor(provider, it) } },
-                    onLogout = {
-                        try {
-                            appAuthRepository.logout()
-                        } finally {
-                            if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
-                                loginSession.markLoggedOut()
-                                navigator.clearSessionAndOpenHome()
-                            }
-                        }
-                    },
+                    onLogout = entryContext.onLogout,
                     onWithdrawn = {
                         if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
                             loginSession.markLoggedOut()
@@ -758,26 +791,42 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.Login> { destination ->
-                AuthLoginRoute(
-                    authenticator = loginAuthenticator,
-                    socialCredentials = socialCredentials,
-                    authRepository = appAuthRepository,
-                    // 세션을 먼저 갱신한 뒤 이동해, 도착한 화면이 로그인 상태로 그려지게 한다.
-                    onLoginSuccess = { completeAuthentication() },
-                    onCloseClick = { navigator.goBack() },
-                    onFindEmailClick = { navigator.push(EumDestination.AccountRecovery()) },
-                    onFindPasswordClick = { navigator.push(EumDestination.AccountRecovery(findsPassword = true)) },
-                    onSignupClick = { navigator.push(EumDestination.Signup) },
+                AuthLoginScreen(
+                    googleClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID,
+                    kakaoEnabled = BuildConfig.KAKAO_NATIVE_APP_KEY.isNotBlank(),
+                    onSignedIn = {
+                        if (!completeAuthentication()) {
+                            orderScope.launch {
+                                try {
+                                    appAuthRepository.clearSession()
+                                } finally {
+                                    loginSession.markLoggedOut()
+                                    navigator.clearSessionAndOpenHome()
+                                }
+                            }
+                        }
+                    },
+                    onClose = { navigator.goBack() },
+                    onSignup = { navigator.push(EumDestination.Signup) },
+                    onRecovery = { findsPassword -> navigator.push(EumDestination.AccountRecovery(findsPassword = findsPassword)) },
+                    onLegal = { type ->
+                        navigator.push(
+                            if (type == com.nativelap.eumshoppingmall.core.domain.auth.LegalDocumentType.Terms) {
+                                EumDestination.Terms
+                            } else {
+                                EumDestination.PrivacyPolicy
+                            },
+                        )
+                    },
+                    onSocialSignupRequired = {},
                     loginNotice = if (destination.cartNotice) stringResource(R.string.login_required_for_cart) else null,
                 )
             }
-            addAuthEntries(entryContext, accountService) {
-                // 가입 완료는 곧 로그인이다. 인증 화면이 맨 위일 때만 진행하고 환영 안내를 띄운다.
-                if (completeAuthentication()) {
-                    orderScope.launch {
-                        snackbarHostState.currentSnackbarData?.dismiss()
-                        snackbarHostState.showSnackbar(message = signupWelcomeMessage, duration = SnackbarDuration.Short)
-                    }
+            addAuthEntries(entryContext) {
+                navigator.goBack()
+                orderScope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(message = signupWelcomeMessage, duration = SnackbarDuration.Short)
                 }
             }
             addOrderEntries(entryContext, addressSelection)
@@ -791,23 +840,25 @@ fun EumMainNavDisplay(
         }
     }
     Box(modifier = modifier.clearFocusOnTap()) {
-        NavDisplay(
-            entries = navigationState.rememberNavEntries(entryProvider),
-            sceneStrategies = listOf(
-                DialogSceneStrategy(),
-                SinglePaneSceneStrategy(),
-            ),
-            // 화면·탭 전환 애니메이션은 쓰지 않는다. 인자를 생략하면 NavDisplay 기본 전환이 적용되므로 세 인자를 모두 명시한다.
-            transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-            popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-            predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
-            onBack = {
-                // 시스템 뒤로가기도 A-10에서는 홈으로 보낸다. BackHandler로 가로채지 않고 이 경로로 통일한다.
-                if (!navigator.closeTopAndOpenTabRootIfTop(EumDestination.OrderComplete, MainNavigationTab.Home)) {
-                    navigator.goBack()
-                }
-            },
-        )
+        if (sessionRestoreCompleted) {
+            NavDisplay(
+                entries = navigationState.rememberNavEntries(entryProvider),
+                sceneStrategies = listOf(
+                    DialogSceneStrategy(),
+                    SinglePaneSceneStrategy(),
+                ),
+                // 화면·탭 전환 애니메이션은 쓰지 않는다. 인자를 생략하면 NavDisplay 기본 전환이 적용되므로 세 인자를 모두 명시한다.
+                transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                popTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                predictivePopTransitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                onBack = {
+                    // 시스템 뒤로가기도 A-10에서는 홈으로 보낸다. BackHandler로 가로채지 않고 이 경로로 통일한다.
+                    if (!navigator.closeTopAndOpenTabRootIfTop(EumDestination.OrderComplete, MainNavigationTab.Home)) {
+                        navigator.goBack()
+                    }
+                },
+            )
+        }
         // 전역 스낵바는 하단 탭바·주문 바 위에 놓아 겹치지 않게 한다. 각 화면 Scaffold의 호스트와 같은 위치가 된다.
         val topDestination = navigationState.currentBackStack.lastOrNull()
         val globalSnackbarBottomInset = when (topDestination) {

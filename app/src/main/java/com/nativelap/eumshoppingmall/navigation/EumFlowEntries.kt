@@ -6,6 +6,8 @@ import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
 import com.nativelap.eumshoppingmall.BuildConfig
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.feature.auth.AccountRecoveryScreen
+import com.nativelap.eumshoppingmall.feature.auth.AuthSignupScreen
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogFeatureViewModel
 import com.nativelap.eumshoppingmall.feature.catalog.ProductQuestionWriteFeatureRoute
 import com.nativelap.eumshoppingmall.feature.reviews.ReviewEditFeatureRoute
@@ -15,9 +17,7 @@ import com.nativelap.eumshoppingmall.feature.reviews.ReviewsFeatureViewModel
 import com.nativelap.eumshoppingmall.feature.support.view.GuestInquiryRoute
 import com.nativelap.eumshoppingmall.feature.support.view.MemberInquiryPendingScreen
 import com.nativelap.eumshoppingmall.ui.addresssearch.AddressSearchRoute
-import com.nativelap.eumshoppingmall.ui.auth.AccountService
-import com.nativelap.eumshoppingmall.ui.auth.view.AccountRecoveryRoute
-import com.nativelap.eumshoppingmall.ui.auth.view.AuthSignupRoute
+import com.nativelap.eumshoppingmall.ui.catalog.CatalogBrandDetailRoute
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimDetailRoute
 import com.nativelap.eumshoppingmall.ui.orders.view.ClaimHistoryRoute
@@ -33,9 +33,7 @@ import com.nativelap.eumshoppingmall.ui.orders.viewmodel.OrderRequestType
 import com.nativelap.eumshoppingmall.ui.orders.viewmodel.localClaimResultUiModel
 import com.nativelap.eumshoppingmall.ui.orders.viewmodel.orderRequestSubmissionSummary
 import com.nativelap.eumshoppingmall.ui.productinquiry.ProductInquiryCompleteRoute
-import com.nativelap.eumshoppingmall.ui.productinquiry.ProductInquiryRoute
 import com.nativelap.eumshoppingmall.ui.productreview.ProductReviewRoute
-import com.nativelap.eumshoppingmall.ui.productreview.ProductReviewWriteRoute
 import com.nativelap.eumshoppingmall.ui.screendata.ShoppingScreenDataProvider
 import com.nativelap.eumshoppingmall.ui.support.InquiryDetailRoute
 import com.nativelap.eumshoppingmall.ui.support.InquiryWriteRoute
@@ -51,10 +49,11 @@ internal class EumEntryContext(
     val loginSession: EumLoginSession,
     val screenDataProvider: ShoppingScreenDataProvider,
     val onUnavailableAction: () -> Unit,
-    val onLogoutFailure: () -> Unit,
     val claimSubmissionDescriptions: Map<String, String>,
     val saveClaimSubmissionDescription: (String, String) -> Unit,
     val claimMockSubmissionDescriptionFormat: String,
+    val onLogout: () -> Unit,
+    val onMarketingConsentWithdraw: (succeeded: Boolean) -> Unit,
 ) {
     // 로그인이 필요한 목적지는 비로그인이면 보류 목적지를 담은 Login으로 바꿔 쌓는다.
     fun open(destination: EumDestination) {
@@ -75,30 +74,19 @@ internal class EumEntryContext(
 /** 회원가입(A-14)·계정 찾기(A-27·A-28). 둘 다 Login 위에 쌓이므로 완료 시 [EumMainNavigator.completeLogin]이 함께 걷어 낸다. */
 internal fun EntryProviderScope<NavKey>.addAuthEntries(
     context: EumEntryContext,
-    accountService: AccountService,
     onSignupCompleted: () -> Unit,
 ) {
     val navigator = context.navigator
     entry<EumDestination.Signup> {
-        AuthSignupRoute(
-            accountService = accountService,
-            onSignupSuccess = onSignupCompleted,
-            onBackClick = { navigator.goBack() },
-            onTermsDetailsClick = { navigator.push(EumDestination.Terms) },
-            onPrivacyDetailsClick = { navigator.push(EumDestination.PrivacyPolicy) },
-            // 마케팅 동의 상세 문서는 아직 목적지가 없어 준비 중 안내를 유지한다.
-            onMarketingDetailsClick = context.onUnavailableAction,
+        AuthSignupScreen(
+            onComplete = onSignupCompleted,
+            onLegal = { type ->
+                navigator.push(if (type == com.nativelap.eumshoppingmall.core.domain.auth.LegalDocumentType.Terms) EumDestination.Terms else EumDestination.PrivacyPolicy)
+            },
         )
     }
     entry<EumDestination.AccountRecovery> { destination ->
-        AccountRecoveryRoute(
-            accountService = accountService,
-            startsWithPasswordMode = destination.findsPassword,
-            onCloseClick = { navigator.goBack() },
-            // 계정 찾기는 항상 Login 위에서 열리므로 로그인 화면으로 돌아가는 것이 한 단계 뒤로가기다.
-            onLoginClick = { navigator.goBack() },
-            onSignupClick = { navigator.push(EumDestination.Signup) },
-        )
+        AccountRecoveryScreen(findPassword = destination.findsPassword, onClose = { navigator.goBack() })
     }
 }
 

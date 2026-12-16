@@ -23,7 +23,10 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
     private val sessionGeneration = AtomicLong(if (current.get() == null) 0L else 1L)
     private val mutableSessionState = MutableStateFlow(current.get()?.refreshTokenExpiresAtEpochMillis?.let { it > System.currentTimeMillis() } == true)
     private val mutationMutex = Mutex()
-    override val sessionState: StateFlow<Boolean> = mutableSessionState
+    override val hasSession: StateFlow<Boolean> = mutableSessionState
+    override fun publishSessionState(isActive: Boolean) {
+        mutableSessionState.value = isActive
+    }
 
     // Keep the expired value long enough for OkHttp's 401 authenticator to rotate the session.
     override fun accessToken(): String? = current.get()?.accessToken

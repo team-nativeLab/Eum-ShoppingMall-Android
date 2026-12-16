@@ -3,6 +3,8 @@ package com.nativelap.eumshoppingmall.core.data
 import com.nativelap.eumshoppingmall.core.network.ApiAuthResult
 import com.nativelap.eumshoppingmall.core.network.ApiError
 import com.nativelap.eumshoppingmall.core.network.ApiException
+import com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator
+import com.nativelap.eumshoppingmall.core.network.auth.ApiTokenPair
 import com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot
 import com.nativelap.eumshoppingmall.core.session.SecureTokenStore
 import com.nativelap.eumshoppingmall.core.session.SessionExpiredEvent
@@ -22,7 +24,7 @@ import org.junit.Test
 class AppAuthRepositoryImplTest {
     @Test
     fun missingRefreshTokenClearsSessionAndEmitsExpiration() = runBlocking {
-        val tokenStore = FakeSecureTokenStore().apply { refreshTokenValue = null }
+        val tokenStore = AuthTestSecureTokenStore().apply { refreshTokenValue = null }
         val events = SessionExpiredEventBus()
         val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(1_000) { events.events.first() } }
         val repository = AppAuthRepositoryImpl(FailingAppAuthRemoteDataSource(IllegalStateException("unused")), tokenStore, events)
@@ -35,7 +37,7 @@ class AppAuthRepositoryImplTest {
 
     @Test
     fun nonAuthenticatedRefreshResponseConditionallyClearsSessionAndEmitsExpiration() = runBlocking {
-        val tokenStore = FakeSecureTokenStore()
+        val tokenStore = AuthTestSecureTokenStore()
         val events = SessionExpiredEventBus()
         val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(1_000) { events.events.first() } }
         val repository = AppAuthRepositoryImpl(SignupRequiredRefreshRemoteDataSource(), tokenStore, events)
@@ -47,35 +49,35 @@ class AppAuthRepositoryImplTest {
     }
 
     @Test
-    fun transientRefreshFailurePreservesSessionAndDoesNotEmitExpiration() = runBlocking {
-        val tokenStore = FakeSecureTokenStore()
+    fun networkRefreshFailureClearsSessionAndEmitsExpiration() = runBlocking {
+        val tokenStore = AuthTestSecureTokenStore()
         val events = SessionExpiredEventBus()
-        val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(100) { events.events.first() } }
+        val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(1_000) { events.events.first() } }
         val repository = AppAuthRepositoryImpl(FailingAppAuthRemoteDataSource(ApiException(ApiError.Network("offline"))), tokenStore, events)
 
         assertFalse(repository.refreshSession())
-        assertEquals(0, tokenStore.conditionalClearCalls)
+        assertEquals(1, tokenStore.conditionalClearCalls)
         assertEquals(0, tokenStore.clearCalls)
-        assertNull(event.await())
+        assertEquals(SessionExpiredEvent(1L), event.await())
     }
 
     @Test
-    fun serverRefreshFailurePreservesSessionAndDoesNotEmitExpiration() = runBlocking {
-        val tokenStore = FakeSecureTokenStore()
+    fun serverRefreshFailureClearsSessionAndEmitsExpiration() = runBlocking {
+        val tokenStore = AuthTestSecureTokenStore()
         val events = SessionExpiredEventBus()
-        val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(100) { events.events.first() } }
+        val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(1_000) { events.events.first() } }
         val failure = ApiException(ApiError.Http(503, "SERVICE_UNAVAILABLE", "retry", emptyList()))
         val repository = AppAuthRepositoryImpl(FailingAppAuthRemoteDataSource(failure), tokenStore, events)
 
         assertFalse(repository.refreshSession())
-        assertEquals(0, tokenStore.conditionalClearCalls)
+        assertEquals(1, tokenStore.conditionalClearCalls)
         assertEquals(0, tokenStore.clearCalls)
-        assertNull(event.await())
+        assertEquals(SessionExpiredEvent(1L), event.await())
     }
 
     @Test
     fun invalidRefreshCredentialsConditionallyClearSessionAndEmitExpiration() = runBlocking {
-        val tokenStore = FakeSecureTokenStore()
+        val tokenStore = AuthTestSecureTokenStore()
         val events = SessionExpiredEventBus()
         val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(1_000) { events.events.first() } }
         val repository = AppAuthRepositoryImpl(
@@ -92,7 +94,7 @@ class AppAuthRepositoryImplTest {
 
     @Test
     fun invalidRefreshCredentialsDoNotEmitWhenSessionWasAlreadyReplaced() = runBlocking {
-        val tokenStore = FakeSecureTokenStore().apply { conditionalClearResult = false }
+        val tokenStore = AuthTestSecureTokenStore().apply { conditionalClearResult = false }
         val events = SessionExpiredEventBus()
         val event = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(100) { events.events.first() } }
         val repository = AppAuthRepositoryImpl(
@@ -124,8 +126,8 @@ private class SignupRequiredRefreshRemoteDataSource : AppAuthRemoteDataSource {
     override suspend fun socialSignup(request: com.nativelap.eumshoppingmall.core.network.ApiSocialSignupRequest): ApiAuthResult = error("unused")
 }
 
-private class FakeSecureTokenStore : SecureTokenStore {
-    override val sessionState = MutableStateFlow(true)
+private class AuthTestSecureTokenStore : SecureTokenStore {
+    override val hasSession = MutableStateFlow(true)
     val conditionallyClearedTokens = mutableListOf<String>()
     var clearCalls = 0
     var conditionalClearResult = true
@@ -147,4 +149,22 @@ private class FakeSecureTokenStore : SecureTokenStore {
     override suspend fun clear() {
         clearCalls += 1
     }
+}
+
+private fun AppAuthRepositoryImpl(
+    remote: AppAuthRemoteDataSource,
+    store: SecureTokenStore,
+    events: SessionExpiredEventBus,
+): com.nativelap.eumshoppingmall.core.data.AppAuthRepositoryImpl {
+    val coordinator = TokenRefreshCoordinator(store, { refreshToken ->
+        val response = remote.refresh(refreshToken)
+        if (response.signupRequired) throw ApiException(ApiError.Http(401, "TOKEN_EXPIRED", "expired", emptyList()))
+        ApiTokenPair(
+            requireNotNull(response.accessToken),
+            requireNotNull(response.expiresIn),
+            requireNotNull(response.refreshToken),
+            requireNotNull(response.refreshTokenExpiresIn),
+        )
+    }, events)
+    return com.nativelap.eumshoppingmall.core.data.AppAuthRepositoryImpl(remote, store, events, coordinator)
 }

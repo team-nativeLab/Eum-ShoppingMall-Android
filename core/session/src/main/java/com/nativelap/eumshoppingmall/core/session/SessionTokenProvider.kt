@@ -10,7 +10,10 @@ fun interface SessionTokenProvider {
 data class AccessTokenSnapshot(val token: String, val generation: Long)
 
 interface SecureTokenStore : SessionTokenProvider {
-    val sessionState: StateFlow<Boolean>
+    val hasSession: StateFlow<Boolean>
+    val sessionState: StateFlow<Boolean> get() = hasSession
+    fun publishSessionState(isActive: Boolean) = Unit
+    suspend fun saveTokens(accessToken: String, refreshToken: String) = saveSession(SessionTokens(accessToken, Long.MAX_VALUE, refreshToken, Long.MAX_VALUE))
     fun hasValidSession(): Boolean
     suspend fun refreshToken(): String?
     suspend fun saveAccessToken(token: String)
@@ -26,7 +29,9 @@ data class SessionTokens(
     val accessTokenExpiresAtEpochMillis: Long,
     val refreshToken: String,
     val refreshTokenExpiresAtEpochMillis: Long,
-)
+) {
+    fun hasValidRefreshToken(nowEpochMillis: Long): Boolean = refreshTokenExpiresAtEpochMillis > nowEpochMillis
+}
 
 fun interface SessionRefreshHandler {
     suspend fun refreshSession(expectedGeneration: Long): Boolean

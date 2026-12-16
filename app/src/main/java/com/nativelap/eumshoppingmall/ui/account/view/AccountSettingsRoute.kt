@@ -4,18 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.nativelap.eumshoppingmall.feature.auth.AuthViewModel
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountSettingUiModel
 import com.nativelap.eumshoppingmall.ui.account.viewmodel.AccountSettingsScreenEvent
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 
 /**
- * 설정(A-35). 알림·마케팅 수신 설정은 저장·전송 경로가 없어 토글을 비활성으로 두고 준비 중으로 고지한다.
- * 로그아웃은 서버 세션 폐기 후 로컬 세션을 정리한다.
+ * 설정(A-35). 기기 알림 토글과 일부 설정은 준비 중이며 마케팅 동의 철회는 서버에 반영한다.
  * 약관·개인정보처리방침·이용안내는 [onPolicyClick]이 목적지로 연결한다(ID: terms, privacy, guide). 그 밖의 ID는 준비 중이다.
  */
 @Composable
@@ -25,14 +21,12 @@ fun AccountSettingsRoute(
     onBackClick: () -> Unit,
     onLoginClick: () -> Unit,
     onPolicyClick: (policyId: String) -> Boolean,
-    onLogoutConfirmed: suspend () -> Unit,
-    onLogoutComplete: () -> Unit,
-    onLogoutFailure: () -> Unit,
     onUnavailableAction: () -> Unit,
+    onMarketingConsentWithdraw: (succeeded: Boolean) -> Unit = {},
+    onLogout: () -> Unit = {},
 ) {
-    var isLogoutDialogVisible by rememberSaveable { mutableStateOf(false) }
-    var isLoggingOut by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+    var isLogoutDialogVisible by remember { mutableStateOf(false) }
+    val authViewModel: AuthViewModel = koinViewModel()
     val uiModel = remember(isLoggedIn, appVersionLabel, isLogoutDialogVisible) {
         AccountSettingUiModel(
             isLoggedIn = isLoggedIn,
@@ -47,6 +41,7 @@ fun AccountSettingsRoute(
             appVersionLabel = appVersionLabel,
             lastConsentChangedLabel = "",
             areTogglesAvailable = false,
+            isMarketingConsentWithdrawalAvailable = isLoggedIn,
         )
     }
     AccountSettingsScreen(
@@ -59,34 +54,26 @@ fun AccountSettingsRoute(
 
                 is AccountSettingsScreenEvent.PolicyClicked -> if (!onPolicyClick(event.policyId)) onUnavailableAction()
 
-                AccountSettingsScreenEvent.DeviceNotificationChanged,
-                is AccountSettingsScreenEvent.MarketingChanged,
-                -> onUnavailableAction()
+                AccountSettingsScreenEvent.DeviceNotificationChanged -> onUnavailableAction()
 
-                AccountSettingsScreenEvent.LogoutClicked -> isLogoutDialogVisible = true
-
-                AccountSettingsScreenEvent.LogoutDismissed -> isLogoutDialogVisible = false
-
-                AccountSettingsScreenEvent.LogoutConfirmed -> if (!isLoggingOut) {
-                    isLoggingOut = true
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                        try {
-                            onLogoutConfirmed()
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            onLogoutFailure()
-                        } finally {
-                            isLoggingOut = false
-                            isLogoutDialogVisible = false
-                            onLogoutComplete()
-                        }
-                    }
+                is AccountSettingsScreenEvent.MarketingChanged -> if (event.settingId == "withdraw") {
+                    authViewModel.saveMarketing(false, onMarketingConsentWithdraw)
+                } else {
+                    onUnavailableAction()
                 }
 
                 AccountSettingsScreenEvent.NotificationSettingsClicked,
                 AccountSettingsScreenEvent.WithdrawalClicked,
                 -> onUnavailableAction()
+
+                AccountSettingsScreenEvent.LogoutDismissed -> isLogoutDialogVisible = false
+
+                AccountSettingsScreenEvent.LogoutClicked -> isLogoutDialogVisible = true
+
+                AccountSettingsScreenEvent.LogoutConfirmed -> {
+                    isLogoutDialogVisible = false
+                    onLogout()
+                }
             }
         },
     )

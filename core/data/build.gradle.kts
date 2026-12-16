@@ -8,6 +8,7 @@ android {
 
 dependencies {
     implementation(project(":core:network"))
+    implementation(project(":core:session"))
     implementation(project(":core:model"))
     implementation(project(":core:domain"))
     implementation(project(":core:session"))

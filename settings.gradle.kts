@@ -34,6 +34,7 @@ include(
     ":core:ui",
     ":core:designsystem",
     ":feature:startup",
+    ":feature:auth",
     ":feature:account",
     ":feature:home",
     ":feature:catalog",

@@ -1,13 +1,15 @@
 package com.nativelap.eumshoppingmall.core.data
 
+import com.nativelap.eumshoppingmall.core.data.auth.AuthRemoteDataSource
+import com.nativelap.eumshoppingmall.core.data.auth.AuthRemoteDataSourceImpl
 import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRemoteDataSource
 import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRemoteDataSourceImpl
 import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRepositoryImpl
+import com.nativelap.eumshoppingmall.core.domain.AccountRepository
 import com.nativelap.eumshoppingmall.core.domain.AppConfigRepository
 import com.nativelap.eumshoppingmall.core.domain.DiscoveryUseCases
 import com.nativelap.eumshoppingmall.core.domain.SupportContentRepository
-import com.nativelap.eumshoppingmall.core.domain.auth.LoginRepository
-import com.nativelap.eumshoppingmall.core.domain.auth.LogoutUseCase
+import com.nativelap.eumshoppingmall.core.domain.auth.AuthRepository
 import com.nativelap.eumshoppingmall.core.domain.catalog.CatalogRepository
 import com.nativelap.eumshoppingmall.core.domain.catalog.GetProductDetailUseCase
 import com.nativelap.eumshoppingmall.core.domain.catalog.GetProductsUseCase
@@ -29,6 +31,9 @@ import com.nativelap.eumshoppingmall.core.domain.reviews.ReviewRepository
 import com.nativelap.eumshoppingmall.core.domain.reviews.UpdateReviewUseCase
 import com.nativelap.eumshoppingmall.core.domain.reviews.UploadReviewImageUseCase
 import com.nativelap.eumshoppingmall.core.network.AUTHENTICATED_API_SERVICE
+import com.nativelap.eumshoppingmall.core.network.AccountApiService
+import com.nativelap.eumshoppingmall.core.network.ApiService
+import com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -39,7 +44,6 @@ val dataModule = module {
     single<ReviewRepository> {
         ReviewRepositoryImpl(get())
     }
-    single<LoginRepository> { AuthRepositoryImpl(get()) }
     single<CatalogRemoteDataSource> {
         CatalogRemoteDataSourceImpl(get(), get())
     }
@@ -47,9 +51,15 @@ val dataModule = module {
         CatalogRepositoryImpl(get())
     }
     single<AppAuthRemoteDataSource> { AppAuthRemoteDataSourceImpl(get(), get()) }
-    single<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository> { AppAuthRepositoryImpl(get(), get(), get()) }
-    single<AccountRemoteDataSource> { AccountRemoteDataSourceImpl(get(), get()) }
-    single<com.nativelap.eumshoppingmall.core.domain.AccountRepository> { AccountRepositoryImpl(get(), get()) }
+    single<com.nativelap.eumshoppingmall.core.domain.AppAuthRepository> {
+        AppAuthRepositoryImpl(get(), get(), get(), get())
+    }
+    single<AccountRemoteDataSource> { AccountRemoteDataSourceImpl(get<AccountApiService>(), get()) }
+    single<AccountRepository> { AccountRepositoryImpl(get(), get(), get<TokenRefreshCoordinator>()) }
+    single<AuthRemoteDataSource> {
+        AuthRemoteDataSourceImpl(get<ApiService>(), get<ApiService>(named(AUTHENTICATED_API_SERVICE)), get())
+    }
+    single<AuthRepository> { com.nativelap.eumshoppingmall.core.data.auth.AuthRepositoryImpl(get(), get<TokenRefreshCoordinator>()) }
     factory { com.nativelap.eumshoppingmall.core.domain.GetMemberProfileUseCase(get()) }
     factory { com.nativelap.eumshoppingmall.core.domain.UpdateMemberNameUseCase(get()) }
     factory { com.nativelap.eumshoppingmall.core.domain.UpdateMemberPasswordUseCase(get()) }
@@ -73,7 +83,6 @@ val dataModule = module {
     single<AppConfigRemoteDataSource> { AppConfigRemoteDataSourceImpl(get(), get()) }
     single<AppConfigRepository> { AppConfigRepositoryImpl(get()) }
     factory { GetProductDetailUseCase(get<CatalogRepository>()) }
-    factory { LogoutUseCase(get<LoginRepository>()) }
     factory { GetRelatedProductsUseCase(get<CatalogRepository>()) }
     factory { GetProductsUseCase(get<CatalogRepository>()) }
     factory { GetShippingPolicyUseCase(get<CatalogRepository>()) }
@@ -94,6 +103,4 @@ val dataModule = module {
     single<DiscoveryRemoteDataSource> { DiscoveryRemoteDataSourceImpl(get(), get()) }
     single<com.nativelap.eumshoppingmall.core.domain.DiscoveryRepository> { DiscoveryRepositoryImpl(get()) }
     single { DiscoveryUseCases(get()) }
-    single<SupportContentRemoteDataSource> { SupportContentRemoteDataSourceImpl(get(), get()) }
-    single<SupportContentRepository> { SupportContentRepositoryImpl(get()) }
 }
