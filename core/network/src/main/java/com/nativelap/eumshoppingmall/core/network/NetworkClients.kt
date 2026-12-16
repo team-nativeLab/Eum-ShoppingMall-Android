@@ -1,6 +1,7 @@
 package com.nativelap.eumshoppingmall.core.network
 
 import android.util.Log
+import com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -81,6 +82,10 @@ internal class AuthenticatedTokenInterceptor(
 ) : okhttp3.Interceptor {
     override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
         val requestUrl = chain.request().url
+        val expectedGeneration = chain.request().tag(AuthenticatedSessionTag::class.java)?.generation
+        if (expectedGeneration != null && !NetworkClients.isAllowedTokenOrigin(configuredOrigin, requestUrl)) {
+            throw java.io.IOException("Session changed before request")
+        }
         val request = chain.request().newBuilder()
             .removeHeader("Authorization")
             .apply {
@@ -88,11 +93,19 @@ internal class AuthenticatedTokenInterceptor(
                     val session = tokenProvider as? SessionTokenSnapshotProvider
                     if (session != null) {
                         val snapshot = session.sessionSnapshot()
-                        snapshot.accessToken?.let { token ->
+                        val stored = session.accessTokenSnapshot()
+                        if (expectedGeneration != null && stored?.generation != expectedGeneration) {
+                            throw java.io.IOException("Session changed before request")
+                        }
+                        snapshot.accessToken?.takeIf { it == stored?.token }?.let { token ->
                             header("Authorization", "Bearer $token")
                             tag(RequestSessionEpoch::class.java, RequestSessionEpoch(snapshot.epoch))
+                            tag(AuthenticatedSessionTag::class.java, AuthenticatedSessionTag(checkNotNull(stored).generation))
                         }
                     } else {
+                        if (expectedGeneration != null && tokenProvider.accessTokenSnapshot()?.generation != expectedGeneration) {
+                            throw java.io.IOException("Session changed before request")
+                        }
                         tokenProvider.accessToken()?.let { token ->
                             header("Authorization", "Bearer $token")
                         }
@@ -103,6 +116,13 @@ internal class AuthenticatedTokenInterceptor(
         return chain.proceed(request)
     }
 }
+
+data class AuthenticatedSessionTag(val generation: Long)
+
+internal fun tokenForSameSessionRetry(
+    requestGeneration: Long,
+    currentSnapshot: AccessTokenSnapshot?,
+): String? = currentSnapshot?.takeIf { it.generation == requestGeneration }?.token
 
 class AuthenticatedRetrofitFactory(
     private val baseUrl: String,

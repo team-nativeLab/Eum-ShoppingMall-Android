@@ -13,6 +13,9 @@ import com.nativelap.eumshoppingmall.feature.events.eventsModule
 import com.nativelap.eumshoppingmall.feature.home.homeModule
 import com.nativelap.eumshoppingmall.feature.reviews.reviewsFeatureModule
 import com.nativelap.eumshoppingmall.feature.startup.startupModule
+import com.nativelap.eumshoppingmall.feature.support.viewmodel.supportFeatureModule
+import com.nativelap.eumshoppingmall.ui.cart.viewmodel.cartModule
+import com.nativelap.eumshoppingmall.ui.events.eventsFeatureModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,6 +43,9 @@ class EumShoppingMallApplication : Application() {
                 accountModule,
                 sessionModule,
                 authModule,
+                supportFeatureModule,
+                cartModule,
+                eventsFeatureModule,
                 module {
                     single<CoroutineScope>(named(PROCESS_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
                 },

@@ -8,6 +8,7 @@ import com.nativelap.eumshoppingmall.core.data.catalog.CatalogRepositoryImpl
 import com.nativelap.eumshoppingmall.core.domain.AccountRepository
 import com.nativelap.eumshoppingmall.core.domain.AppConfigRepository
 import com.nativelap.eumshoppingmall.core.domain.DiscoveryUseCases
+import com.nativelap.eumshoppingmall.core.domain.SupportContentRepository
 import com.nativelap.eumshoppingmall.core.domain.auth.AuthRepository
 import com.nativelap.eumshoppingmall.core.domain.catalog.CatalogRepository
 import com.nativelap.eumshoppingmall.core.domain.catalog.GetProductDetailUseCase
@@ -54,7 +55,7 @@ val dataModule = module {
         AppAuthRepositoryImpl(get(), get(), get(), get())
     }
     single<AccountRemoteDataSource> { AccountRemoteDataSourceImpl(get<AccountApiService>(), get()) }
-    single<AccountRepository> { AccountRepositoryImpl(get()) }
+    single<AccountRepository> { AccountRepositoryImpl(get(), get(), get<TokenRefreshCoordinator>()) }
     single<AuthRemoteDataSource> {
         AuthRemoteDataSourceImpl(get<ApiService>(), get<ApiService>(named(AUTHENTICATED_API_SERVICE)), get())
     }

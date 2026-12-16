@@ -30,10 +30,10 @@ fun AccountRoute(
     initialPage: AccountPage,
     onBack: () -> Unit,
     onOpenPage: (AccountPage) -> Unit = {},
-    onLogout: () -> Unit = {},
+    onLogout: suspend () -> Unit = {},
     socialAvailability: Map<String, Boolean> = emptyMap(),
     onLinkSocial: suspend (String) -> String? = { null },
-    onWithdrawn: () -> Unit,
+    onWithdrawn: suspend () -> Unit,
     viewModel: AccountViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -76,12 +76,24 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
             encryptedBytes = cipher.doFinal(serializedTokens)
             val encryptedTokenBytes = checkNotNull(encryptedBytes)
             packedBytes = ByteBuffer.allocate(cipher.iv.size + encryptedTokenBytes.size).put(cipher.iv).put(encryptedTokenBytes).array()
-            check(preferences.edit().putString(TOKEN_BUNDLE, Base64.encodeToString(packedBytes, Base64.NO_WRAP)).commit())
-            synchronized(current) {
-                current.set(tokens)
-                mutableSessionState.value = tokens.refreshTokenExpiresAtEpochMillis > System.currentTimeMillis()
-                if (advanceGeneration) sessionGeneration.incrementAndGet()
-            }
+            commitOrRevokeTokens(
+                commit = { preferences.edit().putString(TOKEN_BUNDLE, Base64.encodeToString(packedBytes, Base64.NO_WRAP)).commit() },
+                invalidateKey = ::invalidateEncryptionKey,
+                revokeInMemory = {
+                    synchronized(current) {
+                        current.set(null)
+                        mutableSessionState.value = false
+                        sessionGeneration.incrementAndGet()
+                    }
+                },
+                onCommitted = {
+                    synchronized(current) {
+                        current.set(tokens)
+                        mutableSessionState.value = tokens.refreshTokenExpiresAtEpochMillis > System.currentTimeMillis()
+                        if (advanceGeneration) sessionGeneration.incrementAndGet()
+                    }
+                },
+            )
         } finally {
             accessBytes?.fill(0)
             refreshBytes?.fill(0)
@@ -89,6 +101,13 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
             encryptedBytes?.fill(0)
             packedBytes?.fill(0)
         }
+    }
+
+    override suspend fun takeSessionIfGenerationMatches(generation: Long): SessionTokens? = mutationMutex.withLock {
+        if (sessionGeneration.get() != generation) return@withLock null
+        val tokens = current.get() ?: return@withLock null
+        clearLocked()
+        tokens
     }
 
     override suspend fun clear() = mutationMutex.withLock {
@@ -168,6 +187,13 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
         }
     }
 
+    private fun invalidateKey() {
+        KeyStore.getInstance(ANDROID_KEYSTORE).apply {
+            load(null)
+            deleteEntry(KEY_ALIAS)
+        }
+    }
+
     private companion object {
         const val PREFERENCES = "secure_session"
         const val TOKEN_BUNDLE = "encrypted_tokens"
@@ -177,6 +203,31 @@ class AndroidSecureTokenStore(context: Context) : SecureTokenStore {
         const val GCM_IV_BYTES = 12
         const val GCM_TAG_BITS = 128
     }
+}
+
+internal fun commitOrRevokeTokens(
+    commit: () -> Boolean,
+    invalidateKey: () -> Unit,
+    revokeInMemory: () -> Unit,
+    onCommitted: () -> Unit = {},
+) {
+    val commitFailure = try {
+        if (commit()) {
+            onCommitted()
+            return
+        }
+        null
+    } catch (failure: Exception) {
+        failure
+    }
+    try {
+        invalidateKey()
+    } catch (failure: Exception) {
+        commitFailure?.let(failure::addSuppressed)
+        throw IllegalStateException("Token persistence failed and the encryption key could not be invalidated", failure)
+    }
+    revokeInMemory()
+    throw IllegalStateException("Token persistence failed; the encryption key was invalidated", commitFailure)
 }
 
 internal fun invalidateSessionBeforePersistedClear(

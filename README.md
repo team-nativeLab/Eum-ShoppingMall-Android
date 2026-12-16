@@ -13,9 +13,10 @@
 - Debug API 주소는 개발·테스트 서버입니다. Release에는 별도 API 주소가 필수이며 운영 주소는 미제공 상태입니다(출처: 사용자 답변, 2026-12-15).
 - 카카오·Google 로그인은 local.properties 설정값을 사용합니다. 미설정 공급자의 버튼은 비활성화됩니다.
 - 장바구니 항목은 Preferences DataStore에 로컬로 저장됩니다. 장바구니·주문 정보는 서버와 동기화되지 않습니다.
-- Debug 빌드는 API 연결 범위 밖의 화면에서 흐름 확인용 샘플 데이터를 사용합니다. Release 빌드는 해당 화면의 빈 데이터 제공자를 사용합니다. 결제와 주문 저장, 일반 1:1 고객 문의 접수는 서버에 연결되지 않았습니다.
+- 고객지원의 비회원 문의 접수, 공지·FAQ·공개 법적 문서·회사 정보·고정 콘텐츠, 할인·배송 정책은 API에 연결됩니다. 회원 문의 내역·상세와 알림함 API는 미연결 상태입니다. 개인정보처리방침 본문이 유효할 때만 비회원 문의를 접수합니다.
+- Debug 빌드는 API 연결 범위 밖의 화면에서 흐름 확인용 샘플 데이터를 사용합니다. Release 빌드는 해당 화면의 빈 데이터 제공자를 사용합니다. 결제와 주문 저장은 서버에 연결되지 않았습니다.
 - 햄버거 버튼은 5개 탭 루트의 왼쪽에 있고, 왼쪽에서 슬라이드 인하는 사이드바에서 베스트·추천·할인 목록, 찜 목록, 공지, 고객센터·FAQ, 이용안내·약관, 알림, 설정으로 이동합니다. 알림과 설정은 서버 연동 전이라 빈 상태·"준비 중" 고지로 열립니다.
-- 가격이 표시되지 않는 상품은 상품 상세·옵션 시트·검색 결과 없음·장바구니에서 기존 1:1 문의 작성 화면으로 연결됩니다. 이 경로는 상품 문의 API와 별도이며 문의 접수의 서버 저장은 연결되지 않았습니다.
+- 가격이 표시되지 않는 상품은 상품 상세·옵션 시트·검색 결과 없음·장바구니에서 기존 1:1 문의 작성 화면으로 연결됩니다. 이 경로는 상품 문의 API와 별도인 비회원 문의 접수 API를 사용합니다.
 - 상품 이미지 요청은 인증 API 클라이언트와 분리되어 있습니다. 현재 확인한 서버 이미지 asset 경로는 무인증 요청에 `401`을 반환해 이미지가 표시되지 않을 수 있습니다. 서버의 이미지 접근 정책 확인이 필요합니다.
 - Swagger에서 CAPTCHA 발급 API 계약을 확인하지 못했습니다. 로그인 API가 `CAPTCHA_REQUIRED`를 반환하는 계정에서는 CAPTCHA 완료 방식이 확인될 때까지 로그인을 끝낼 수 없습니다.
 - Debug 화면 갤러리에는 A-01~A-57(A-15·A-25 제외)의 Preview fixture가 있습니다. Fixture 제공 여부는 production 화면 연결이나 시각 검증 완료를 뜻하지 않습니다.
@@ -28,7 +29,7 @@
 
 | 항목 | 설정 |
 |---|---|
-| 모듈 | `:app`, `:core:network`, `:core:model`, `:core:domain`, `:core:data`, `:core:session`, `:feature:startup`, `:feature:auth`, `:feature:account`, `:feature:home`, `:feature:events`, `:feature:catalog`, `:feature:reviews` |
+| 모듈 | `:app`, `:core:network`, `:core:model`, `:core:domain`, `:core:data`, `:core:session`, `:core:ui`, `:core:designsystem`, `:feature:startup`, `:feature:auth`, `:feature:account`, `:feature:home`, `:feature:events`, `:feature:support`, `:feature:catalog`, `:feature:reviews` |
 | UI | Kotlin, Jetpack Compose, Material 3 |
 | Navigation | AndroidX Navigation 3 |
 | 의존성 주입 | Koin |

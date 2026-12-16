@@ -34,6 +34,13 @@ class EumMainNavigatorTest {
     }
 
     @Test
+    fun openingDrawerFromHomeKeepsDrawerOnHomeBackStack() {
+        navigator.push(EumDestination.Drawer)
+
+        assertEquals(listOf(EumDestination.Home, EumDestination.Drawer), stackOf(MainNavigationTab.Home))
+    }
+
+    @Test
     fun switchingTabsKeepsEachTabBackStack() {
         navigator.push(EumDestination.ProductDetail("p1"))
         navigator.navigateToTab(MainNavigationTab.Cart)

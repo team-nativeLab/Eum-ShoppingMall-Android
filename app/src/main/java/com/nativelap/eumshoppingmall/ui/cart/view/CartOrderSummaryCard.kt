@@ -18,7 +18,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyLoadStatus
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicySnapshot
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartUiModel
+import com.nativelap.eumshoppingmall.ui.common.EumOutlinedButton
 import com.nativelap.eumshoppingmall.ui.theme.EumRadius
 import com.nativelap.eumshoppingmall.ui.theme.EumSpacing
 import com.nativelap.eumshoppingmall.ui.theme.EumTypographyTokens
@@ -28,6 +31,8 @@ import com.nativelap.eumshoppingmall.ui.theme.eumColors
 fun CartOrderSummaryCard(
     uiModel: CartUiModel,
     modifier: Modifier = Modifier,
+    shippingPolicySnapshot: ShippingPolicySnapshot = ShippingPolicySnapshot(),
+    onShippingPolicyRetry: () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth()
@@ -38,6 +43,14 @@ fun CartOrderSummaryCard(
     ) {
         SummaryRow(stringResource(R.string.cart_product_amount), uiModel.productAmountLabel.ifBlank { stringResource(R.string.cart_price_check_needed) })
         SummaryRow(stringResource(R.string.cart_shipping_fee), uiModel.shippingFeeLabel.ifBlank { stringResource(R.string.cart_price_check_needed) })
+        if (shippingPolicySnapshot.loadStatus == ShippingPolicyLoadStatus.Error) {
+            Text(stringResource(R.string.cart_shipping_policy_refresh_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            EumOutlinedButton(onClick = onShippingPolicyRetry, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cart_shipping_policy_retry))
+            }
+        } else if (shippingPolicySnapshot.loadStatus == ShippingPolicyLoadStatus.Loading && (shippingPolicySnapshot.shippingFeeWon != null || shippingPolicySnapshot.freeShippingThresholdWon != null)) {
+            Text(stringResource(R.string.cart_shipping_policy_refreshing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.eumColors.textSecondary)
+        }
         HorizontalDivider(color = MaterialTheme.eumColors.line)
         // 큰 글꼴·좁은 폭에서 금액이 잘리지 않도록 자리가 모자라면 값을 다음 줄로 넘긴다.
         FlowRow(

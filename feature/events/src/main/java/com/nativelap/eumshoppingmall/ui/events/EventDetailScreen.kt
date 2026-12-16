@@ -43,6 +43,7 @@ fun EventDetailScreen(
     uiModel: EventDetailUiModel,
     onEvent: (EventDetailScreenEvent) -> Unit,
     modifier: Modifier = Modifier,
+    discountState: EventDiscountUiState = EventDiscountUiState.Loading,
 ) {
     UiAuditScreenScaffold(
         title = uiModel.title,
@@ -66,6 +67,18 @@ fun EventDetailScreen(
                 title = stringResource(R.string.ui_audit_event_description_title),
                 description = uiModel.description,
                 modifier = Modifier.padding(top = EumSpacing.x24 + EumSpacing.x4),
+                minHeight = EventDetailCardMinHeight,
+            )
+            UiAuditIconInfoCard(
+                iconRes = R.drawable.ic_gift,
+                title = "할인 정책",
+                description = when (discountState) {
+                    EventDiscountUiState.Loading -> "할인 정보를 불러오는 중입니다."
+                    EventDiscountUiState.Empty -> "등록된 할인 혜택이 없습니다."
+                    is EventDiscountUiState.Data -> discountState.benefit
+                    EventDiscountUiState.Error -> "할인 정보를 불러오지 못했습니다."
+                },
+                modifier = Modifier.padding(top = EumSpacing.x16),
                 minHeight = EventDetailCardMinHeight,
             )
         }

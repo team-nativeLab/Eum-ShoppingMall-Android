@@ -26,7 +26,9 @@ class TokenRefreshCoordinator(
 
     override fun sessionSnapshot(): SessionTokenSnapshot = publishedSession
 
-    override fun accessToken(): String? = publishedSession.accessToken
+    override fun accessToken(): String? = accessTokenSnapshot()?.token
+
+    override fun accessTokenSnapshot(): com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot? = tokenStore.accessTokenSnapshot()?.takeIf { it.token == publishedSession.accessToken }
 
     suspend fun refreshAfterUnauthorized(
         failedAccessToken: String,
@@ -44,13 +46,21 @@ class TokenRefreshCoordinator(
         publishNewSession(tokens.accessToken)
     }
 
-    suspend fun restoreSession(): Boolean = mutex.withLock { refreshCurrentSession() != null }
+    suspend fun restoreSession(expectedGeneration: Long? = null): Boolean = mutex.withLock {
+        if (expectedGeneration != null && tokenStore.accessTokenSnapshot()?.generation != expectedGeneration) return@withLock false
+        refreshCurrentSession() != null
+    }
 
     suspend fun logout(revoke: suspend (String) -> Unit) = logoutWithAccess { _, refresh -> revoke(refresh) }
 
-    suspend fun logoutWithAccess(revoke: suspend (String?, String) -> Unit) {
+    suspend fun logoutWithAccess(
+        expectedGeneration: Long? = null,
+        revoke: suspend (String?, String) -> Unit,
+    ) {
+        val requestedGeneration = expectedGeneration ?: tokenStore.accessTokenSnapshot()?.generation ?: return
         var clearFailure: Exception? = null
         val (accessToken, refreshToken) = mutex.withLock {
+            if (tokenStore.accessTokenSnapshot()?.generation != requestedGeneration) return
             val pendingAccessToken = publishedSession.accessToken
             val pendingRefreshToken = tokenStore.refreshToken()
             publishNewSession(null)
@@ -86,6 +96,12 @@ class TokenRefreshCoordinator(
         }
     }
 
+    suspend fun expireSessionIfGenerationMatches(generation: Long) {
+        mutex.withLock {
+            if (tokenStore.accessTokenSnapshot()?.generation == generation) clearSessionLocked()
+        }
+    }
+
     suspend fun expireSession() {
         mutex.withLock {
             clearSessionLocked()
@@ -93,6 +109,7 @@ class TokenRefreshCoordinator(
     }
 
     private suspend fun refreshCurrentSession(): String? {
+        val generation = tokenStore.accessTokenSnapshot()?.generation ?: return null
         val sessionAtRefreshStart = publishedSession
         val refreshToken = tokenStore.refreshToken() ?: return clearSessionLocked()
         return try {
@@ -105,7 +122,7 @@ class TokenRefreshCoordinator(
         } catch (_: Exception) {
             if (clearRefreshedSessionIfCurrent(refreshToken)) {
                 publishNewSession(null)
-                sessionExpiredEvents?.emit()
+                sessionExpiredEvents?.emit(generation)
             }
             null
         }
@@ -114,17 +131,19 @@ class TokenRefreshCoordinator(
     private suspend fun clearRefreshedSessionIfCurrent(refreshToken: String): Boolean = try {
         tokenStore.clearIfRefreshTokenMatches(refreshToken)
     } catch (failure: Exception) {
+        val generation = tokenStore.accessTokenSnapshot()?.generation ?: -1L
         publishNewSession(null)
-        sessionExpiredEvents?.emit()
+        sessionExpiredEvents?.emit(generation)
         throw failure
     }
 
     private suspend fun clearSessionLocked(): String? {
+        val generation = tokenStore.accessTokenSnapshot()?.generation ?: -1L
         try {
             tokenStore.clear()
         } finally {
             publishNewSession(null)
-            sessionExpiredEvents?.emit()
+            sessionExpiredEvents?.emit(generation)
         }
         return null
     }

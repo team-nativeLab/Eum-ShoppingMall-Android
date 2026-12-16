@@ -1,0 +1,4 @@
+<resources>
+    <string name="ui_audit_back">뒤로</string>
+    <string name="ui_audit_close">닫기</string>
+</resources>

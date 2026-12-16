@@ -46,6 +46,9 @@ import com.nativelap.eumshoppingmall.feature.catalog.CatalogDetailState
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogFeatureViewModel
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogProductsViewModel
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogSkuSelection
+import com.nativelap.eumshoppingmall.feature.support.view.MemberInquiryPendingScreen
+import com.nativelap.eumshoppingmall.feature.support.view.PublicContentRoute
+import com.nativelap.eumshoppingmall.feature.support.view.SupportApiHomeRoute
 import com.nativelap.eumshoppingmall.ui.account.view.AccountDrawerRoute
 import com.nativelap.eumshoppingmall.ui.account.view.AccountHomeNavigationAdapter
 import com.nativelap.eumshoppingmall.ui.auth.SocialCredentialProvider
@@ -88,8 +91,6 @@ import com.nativelap.eumshoppingmall.ui.common.EumSnackbarHost
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 import com.nativelap.eumshoppingmall.ui.common.clearFocusOnTap
 import com.nativelap.eumshoppingmall.ui.common.rememberFavoriteToggles
-import com.nativelap.eumshoppingmall.ui.company.CompanyIntroRoute
-import com.nativelap.eumshoppingmall.ui.events.EventListRoute
 import com.nativelap.eumshoppingmall.ui.favorites.FavoritesRoute
 import com.nativelap.eumshoppingmall.ui.home.HomeProductUiModel
 import com.nativelap.eumshoppingmall.ui.home.HomeRoute
@@ -160,9 +161,11 @@ fun EumMainNavDisplay(
     val sessionExpiredEvents = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus>() }
     LaunchedEffect(sessionExpiredEvents, navigator, loginSession) {
         sessionExpiredEvents.events.collect {
-            loginSession.markLoggedOut()
-            navigator.clearSessionAndOpenHome()
-            sessionRestoreCompleted = true
+            if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
+                loginSession.markLoggedOut()
+                navigator.clearSessionAndOpenHome()
+                sessionRestoreCompleted = true
+            }
         }
     }
     val socialCredentials = remember { SocialCredentialProvider(BuildConfig.GOOGLE_SERVER_CLIENT_ID, BuildConfig.KAKAO_NATIVE_APP_KEY) }
@@ -755,8 +758,7 @@ fun EumMainNavDisplay(
                     onLinkSocial = { provider -> context.findActivity()?.let { socialCredentials.tokenFor(provider, it) } },
                     onLogout = entryContext.onLogout,
                     onWithdrawn = {
-                        orderScope.launch {
-                            appAuthRepository.clearSession()
+                        if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
                             loginSession.markLoggedOut()
                             navigator.clearSessionAndOpenHome()
                         }
@@ -764,28 +766,26 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.InquiryHistory> {
-                InquiryHistoryRoute(
-                    items = remember { screenDataProvider.inquiryHistory() },
-                    onBackClick = { navigator.goBack() },
-                    onItemClick = { inquiryId -> entryContext.open(EumDestination.InquiryDetail(inquiryId)) },
-                    onWriteClick = { entryContext.open(EumDestination.InquiryWrite()) },
+                MemberInquiryPendingScreen(
+                    onBack = { navigator.goBack() },
+                    onWriteGuestInquiry = { navigator.push(EumDestination.InquiryWrite()) },
                 )
             }
             entry<EumDestination.CustomerSupport> {
-                CustomerSupportRoute(
-                    uiModel = remember { screenDataProvider.customerSupport() },
-                    onBackClick = { navigator.goBack() },
-                    onInquiryClick = { entryContext.open(EumDestination.InquiryWrite()) },
+                SupportApiHomeRoute(
+                    onBack = { navigator.goBack() },
+                    onWriteInquiry = { entryContext.open(EumDestination.InquiryWrite()) },
                 )
             }
             entry<EumDestination.EventList> {
                 ApiEventsRoute(onBackClick = { navigator.goBack() }, onEventClick = { eventId -> navigator.push(EumDestination.EventDetail(eventId.toString())) })
             }
             entry<EumDestination.CompanyIntro> {
-                CompanyIntroRoute(
-                    uiModel = remember { screenDataProvider.companyIntro() },
-                    onBackClick = { navigator.goBack() },
-                    onUnavailableAction = showUnavailableAction,
+                PublicContentRoute(
+                    title = "회사 소개",
+                    fixedCode = "company",
+                    companyInfo = true,
+                    onBack = { navigator.goBack() },
                 )
             }
             entry<EumDestination.Login> { destination ->

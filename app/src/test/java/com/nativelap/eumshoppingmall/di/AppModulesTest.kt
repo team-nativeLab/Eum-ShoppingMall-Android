@@ -56,6 +56,7 @@ class AppModulesTest {
 }
 
 private class FakeSecureTokenStore : SecureTokenStore {
+    override suspend fun takeSessionIfGenerationMatches(generation: Long): com.nativelap.eumshoppingmall.core.session.SessionTokens? = null
     override fun hasValidSession() = false
     override suspend fun saveSession(tokens: com.nativelap.eumshoppingmall.core.session.SessionTokens) = Unit
     override suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: com.nativelap.eumshoppingmall.core.session.SessionTokens) = false

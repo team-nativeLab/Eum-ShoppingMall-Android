@@ -163,11 +163,11 @@ class AccountViewModel(
         }
     }
 
-    fun withdrawMember(password: String?, reason: String?, detail: String?, onSuccess: () -> Unit) {
+    fun withdrawMember(password: String?, reason: String?, detail: String?, onSessionCleanup: suspend () -> Unit) {
         if (withdrawalRequestActive) return
         withdrawalRequestActive = true
         mutableState.value = mutableState.value.copy(withdrawing = true, error = null)
-        viewModelScope.launch {
+        viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             try {
                 val check = mutableState.value.withdrawal ?: getWithdrawalCheck()
                 if (!check.withdrawable) {
@@ -183,8 +183,9 @@ class AccountViewModel(
                     return@launch
                 }
                 withdraw(WithdrawalInput(password, reason, detail))
-                mutableState.value = AccountUiState(page = AccountPage.WITHDRAWAL, message = "탈퇴가 완료되었습니다.")
-                onSuccess()
+                completeWithdrawal(onSessionCleanup) {
+                    mutableState.value = AccountUiState(page = AccountPage.WITHDRAWAL, message = "탈퇴가 완료되었습니다.")
+                }
             } catch (cancelled: CancellationException) {
                 mutableState.value = mutableState.value.copy(withdrawing = false)
                 throw cancelled
@@ -215,4 +216,9 @@ class AccountViewModel(
             }
         }
     }
+}
+
+internal suspend fun completeWithdrawal(onSessionCleanup: suspend () -> Unit, onSuccess: () -> Unit) {
+    onSessionCleanup()
+    onSuccess()
 }

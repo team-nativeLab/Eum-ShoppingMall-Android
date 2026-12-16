@@ -1,5 +1,7 @@
 package com.nativelap.eumshoppingmall.ui.cart
 
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyLoadStatus
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicySnapshot
 import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemType
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemUiModel
@@ -15,6 +17,11 @@ import org.junit.Test
 
 class CartQuantityChangeTest {
     private val labels = CartPriceLabels(priceCheck = "가격 확인 필요", undisclosedPrice = "가격 문의")
+    private val availableShippingPolicy = ShippingPolicySnapshot(
+        shippingFeeWon = 3_000L,
+        freeShippingThresholdWon = 50_000L,
+        loadStatus = ShippingPolicyLoadStatus.Available,
+    )
 
     @Test
     fun quantityChangeDoublesTheLineTotalAndRewritesItsLabels() {
@@ -34,23 +41,23 @@ class CartQuantityChangeTest {
         val items = listOf(helmet)
 
         assertEquals(54_000L, cartProductAmountWon(items))
-        assertEquals(0L, cartShippingFeeWon(cartProductAmountWon(items)!!))
+        assertEquals(0L, cartShippingFeeWon(cartProductAmountWon(items)!!, availableShippingPolicy))
     }
 
     @Test
     fun shippingBoundaryIsFiftyThousandOnTheSelectedProductTotal() {
         // 합계 49,999원: 기준 미만이라 배송비 3,000원
-        assertEquals(3_000L, cartShippingFeeWon(49_999L))
+        assertEquals(3_000L, cartShippingFeeWon(49_999L, availableShippingPolicy))
         // 합계 50,000원: 기준 이상이라 무료
-        assertEquals(0L, cartShippingFeeWon(50_000L))
+        assertEquals(0L, cartShippingFeeWon(50_000L, availableShippingPolicy))
         // 단가 24,999원 × 2 = 49,998원: 기준 미만
         val justBelow = orderableItem(unitPriceWon = 24_999L).withQuantity(2, labels)
         assertEquals(49_998L, cartProductAmountWon(listOf(justBelow)))
-        assertEquals(3_000L, cartShippingFeeWon(cartProductAmountWon(listOf(justBelow))!!))
+        assertEquals(3_000L, cartShippingFeeWon(cartProductAmountWon(listOf(justBelow))!!, availableShippingPolicy))
         // 단가 25,000원 × 2 = 50,000원: 기준 이상
         val atThreshold = orderableItem(unitPriceWon = 25_000L).withQuantity(2, labels)
         assertEquals(50_000L, cartProductAmountWon(listOf(atThreshold)))
-        assertEquals(0L, cartShippingFeeWon(cartProductAmountWon(listOf(atThreshold))!!))
+        assertEquals(0L, cartShippingFeeWon(cartProductAmountWon(listOf(atThreshold))!!, availableShippingPolicy))
     }
 
     @Test
@@ -59,7 +66,7 @@ class CartQuantityChangeTest {
 
         assertEquals(54_000L, saved.lineTotalWon)
         assertEquals("₩54,000", saved.totalPriceLabel)
-        assertEquals(0L, cartShippingFeeWon(cartProductAmountWon(listOf(saved))!!))
+        assertEquals(0L, cartShippingFeeWon(cartProductAmountWon(listOf(saved))!!, availableShippingPolicy))
     }
 
     @Test

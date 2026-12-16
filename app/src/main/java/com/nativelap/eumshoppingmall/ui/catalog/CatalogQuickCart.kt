@@ -81,6 +81,12 @@ enum class QuickCartDecision {
 
 fun decideQuickCart(isLoggedIn: Boolean): QuickCartDecision = if (isLoggedIn) QuickCartDecision.Add else QuickCartDecision.RequireLogin
 
+// 담을 수 없는 일반 상품의 사유. 가격 미표시 상품은 사유 칩 없이 버튼만 없다.
+enum class QuickCartBlockReason {
+    SoldOut,
+    OptionRequired,
+}
+
 fun quickCartBlockReason(product: CatalogProductUiModel): QuickCartBlockReason? {
     if (product.price !is CatalogPriceUiModel.Available) return null
     if (canQuickAddToCart(product)) return null

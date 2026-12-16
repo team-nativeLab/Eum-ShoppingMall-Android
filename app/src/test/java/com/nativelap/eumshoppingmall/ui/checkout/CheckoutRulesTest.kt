@@ -1,6 +1,8 @@
 package com.nativelap.eumshoppingmall.ui.checkout
 
 import androidx.compose.ui.unit.dp
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicy
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyDefaults
 import com.nativelap.eumshoppingmall.ui.checkout.view.CheckoutPaymentBlockReason
 import com.nativelap.eumshoppingmall.ui.checkout.view.checkoutAgreementItemIndex
 import com.nativelap.eumshoppingmall.ui.checkout.view.checkoutContentWidthForViewport
@@ -194,6 +196,17 @@ class CheckoutRulesTest {
 
     @Test
     fun paymentCompletionHandlerUsesTheSamePaymentValidationAsTheButton() {
+        ShippingPolicyDefaults.publish(
+            ShippingPolicy(
+                shippingFee = 3_000L,
+                freeShippingThreshold = 50_000L,
+                remoteAreaFeeEnabled = false,
+                jejuExtraFee = 0L,
+                islandExtraFee = 0L,
+                returnShippingFee = 0L,
+                exchangeShippingFee = 0L,
+            ),
+        )
         val confirmedSnapshot = CheckoutOrderSnapshot(
             lines = listOf(CheckoutOrderLine("helmet", "안전모", "기본", 1, 18_000L)),
             source = CheckoutOrderSource.SavedCart,

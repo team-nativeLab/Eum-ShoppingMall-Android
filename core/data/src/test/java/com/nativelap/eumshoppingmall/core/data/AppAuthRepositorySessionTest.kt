@@ -39,6 +39,12 @@ private class FakeSecureTokenStore(
         saveSession(tokens)
         return true
     }
+    override suspend fun takeSessionIfGenerationMatches(generation: Long): SessionTokens? {
+        if (accessTokenSnapshot()?.generation != generation) return null
+        val tokens = SessionTokens(accessToken() ?: return null, Long.MAX_VALUE, refreshToken() ?: return null, Long.MAX_VALUE)
+        clear()
+        return tokens
+    }
     override suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean {
         if (refreshToken() != expectedRefreshToken) return false
         clear()

@@ -57,7 +57,7 @@ class CatalogRepositoryImpl(
 
     override suspend fun getShippingPolicy() = catalogOperation { remoteDataSource.getShippingPolicy() }.let {
         ShippingPolicy(
-            it.shippingFee,
+            it.shippingFee ?: throw CatalogFailure.Unavailable,
             it.freeShippingThreshold,
             it.remoteAreaFeeEnabled,
             it.jejuExtraFee,
@@ -70,7 +70,11 @@ class CatalogRepositoryImpl(
     }
 
     override suspend fun getShippingLegalDocument(): LegalDocument? = try {
-        catalogOperation { remoteDataSource.getShippingLegalDocument() }.let { LegalDocument(it.title, it.body) }
+        catalogOperation { remoteDataSource.getShippingLegalDocument() }.let {
+            val title = it.title?.takeIf(String::isNotBlank) ?: return null
+            val body = it.body?.takeIf(String::isNotBlank) ?: return null
+            LegalDocument(title, body)
+        }
     } catch (exception: ApiException) {
         if (exception.error.httpStatus == 404) null else throw exception
     }

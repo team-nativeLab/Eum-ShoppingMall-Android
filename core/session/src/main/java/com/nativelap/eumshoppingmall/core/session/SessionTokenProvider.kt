@@ -20,6 +20,7 @@ interface SecureTokenStore : SessionTokenProvider {
     suspend fun saveSession(tokens: SessionTokens)
     suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: SessionTokens): Boolean
     suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean
+    suspend fun takeSessionIfGenerationMatches(generation: Long): SessionTokens?
     suspend fun clear()
 }
 
@@ -33,5 +34,5 @@ data class SessionTokens(
 }
 
 fun interface SessionRefreshHandler {
-    suspend fun refreshSession(): Boolean
+    suspend fun refreshSession(expectedGeneration: Long): Boolean
 }

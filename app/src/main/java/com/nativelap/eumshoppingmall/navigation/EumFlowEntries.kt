@@ -14,6 +14,8 @@ import com.nativelap.eumshoppingmall.feature.reviews.ReviewEditFeatureRoute
 import com.nativelap.eumshoppingmall.feature.reviews.ReviewWriteFeatureRoute
 import com.nativelap.eumshoppingmall.feature.reviews.ReviewsFeatureRoute
 import com.nativelap.eumshoppingmall.feature.reviews.ReviewsFeatureViewModel
+import com.nativelap.eumshoppingmall.feature.support.view.GuestInquiryRoute
+import com.nativelap.eumshoppingmall.feature.support.view.MemberInquiryPendingScreen
 import com.nativelap.eumshoppingmall.ui.addresssearch.AddressSearchRoute
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogBrandDetailRoute
 import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
@@ -221,21 +223,17 @@ internal fun EntryProviderScope<NavKey>.addOrderEntries(
 internal fun EntryProviderScope<NavKey>.addSupportEntries(context: EumEntryContext) {
     val navigator = context.navigator
     val provider = context.screenDataProvider
-    entry<EumDestination.InquiryDetail> { destination ->
-        InquiryDetailRoute(
-            uiModel = remember(destination) { provider.inquiryDetail(destination.inquiryId) },
-            onBackClick = { navigator.goBack() },
-            onUnavailableAction = context.onUnavailableAction,
+    entry<EumDestination.InquiryDetail> {
+        MemberInquiryPendingScreen(
+            onBack = { navigator.goBack() },
+            onWriteGuestInquiry = { navigator.replaceTop(EumDestination.InquiryWrite()) },
         )
     }
     entry<EumDestination.InquiryWrite> { destination ->
-        InquiryWriteRoute(
-            uiModel = remember(destination) { provider.inquiryForm() },
+        GuestInquiryRoute(
+            onBack = { navigator.goBack() },
+            onPrivacyPolicyClick = { navigator.push(EumDestination.PrivacyPolicy) },
             prefilledProductName = destination.prefilledProductName,
-            onBackClick = { navigator.goBack() },
-            onUnavailableAction = context.onUnavailableAction,
-            // 접수가 준비 중일 때의 대체 경로. 문의 작성 화면을 고객센터로 바꿔 back stack이 쌓이지 않게 한다.
-            onCustomerSupportClick = { navigator.replaceTop(EumDestination.CustomerSupport) },
         )
     }
     entry<EumDestination.EventDetail> { destination ->

@@ -54,7 +54,16 @@ class AuthRemoteDataSourceImpl(
     override suspend fun findEmail(request: ApiFindEmailRequest) = executor.executeVoidAuth { service.findEmail(request) }
     override suspend fun requestPasswordReset(request: ApiEmailRequest) = executor.executeVoidAuth { service.requestPasswordReset(request) }
     override suspend fun confirmPasswordReset(request: ApiPasswordResetConfirmRequest) = executor.executeVoidAuth { service.confirmPasswordReset(request) }
-    override suspend fun legalDocument(type: String) = executor.executeAuth { service.getLegalDocument(type) }
+    override suspend fun legalDocument(type: String): ApiLegalDocument {
+        val document = executor.executeAuth { service.getLegalDocument(type) }
+        return ApiLegalDocument(
+            type = document.type,
+            version = document.version ?: throw AuthFailure(null, AuthError.InvalidResponse),
+            title = document.title ?: throw AuthFailure(null, AuthError.InvalidResponse),
+            effectiveAt = document.effectiveAt ?: throw AuthFailure(null, AuthError.InvalidResponse),
+            body = document.body ?: throw AuthFailure(null, AuthError.InvalidResponse),
+        )
+    }
     override suspend fun updateMarketingConsent(request: ApiMarketingConsentRequest) = executor.executeAuth { authenticatedService.updateMarketingConsent(request) }
     override suspend fun logout(request: ApiRefreshRequest, accessToken: String) = executor.executeVoidAuth { service.logout(request, "Bearer $accessToken") }
 }

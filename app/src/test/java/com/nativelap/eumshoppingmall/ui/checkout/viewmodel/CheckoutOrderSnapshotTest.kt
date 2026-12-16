@@ -1,14 +1,32 @@
 package com.nativelap.eumshoppingmall.ui.checkout.viewmodel
 
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicy
+import com.nativelap.eumshoppingmall.core.model.ShippingPolicyDefaults
 import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.ui.cart.viewmodel.CartItemUiModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class CheckoutOrderSnapshotTest {
+    @Before
+    fun setAvailableShippingPolicy() {
+        ShippingPolicyDefaults.publish(
+            ShippingPolicy(
+                shippingFee = 3_000L,
+                freeShippingThreshold = 50_000L,
+                remoteAreaFeeEnabled = false,
+                jejuExtraFee = 0L,
+                islandExtraFee = 0L,
+                returnShippingFee = 0L,
+                exchangeShippingFee = 0L,
+            ),
+        )
+    }
+
     @Test fun selectedLinesKeepQuantityOptionPriceAndSavedIdsOnly() {
         val lines = listOf(
             cartLine("helmet", 2, 18_000L, 1_500L),
