@@ -110,6 +110,7 @@ fun CatalogProductDetailRoute(
     val productPriceLabel = when (val price = uiModel.product.price) {
         is CatalogPriceUiModel.Available -> price.currentLabel
         CatalogPriceUiModel.Undisclosed -> stringResource(R.string.product_price_inquiry)
+        CatalogPriceUiModel.Unknown -> stringResource(com.nativelap.eumshoppingmall.feature.catalog.R.string.product_price_unknown)
     }
     val defaultOptionLabel = stringResource(R.string.catalog_option_default_label)
     val productUnitPriceWon = (uiModel.product.price as? CatalogPriceUiModel.Available)?.unitPriceWon
