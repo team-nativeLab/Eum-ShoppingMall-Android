@@ -75,6 +75,7 @@ class EumDestinationSerializationTest {
         EumDestination.BrandDetail(brandId = "brand-a"),
         EumDestination.ProductReviews(productId = "p1"),
         EumDestination.ReviewWrite(productId = "p1"),
+        EumDestination.ReviewEdit(productId = "p1", reviewId = "r1"),
         EumDestination.ProductInquiryWrite(productId = "p1"),
         EumDestination.ProductInquiryComplete(productId = "p1"),
         EumDestination.InquiryDetail(inquiryId = "inquiry-1"),

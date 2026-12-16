@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.core.network
 
+import com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
@@ -15,6 +16,40 @@ import org.junit.Test
 
 class AuthenticatedTokenInterceptorTest {
     @Test
+    fun oldRequestFromAnotherLoginGenerationCannotReuseCurrentToken() {
+        assertNull(tokenForSameSessionRetry(4L, AccessTokenSnapshot("user-b-token", 5L)))
+    }
+
+    @Test
+    fun staleAccessTokenCanRetryAfterRefreshWithinSameSessionGeneration() {
+        assertEquals("rotated-token", tokenForSameSessionRetry(4L, AccessTokenSnapshot("rotated-token", 4L)))
+    }
+
+    @Test
+    fun refreshFailurePolicyClearsOnlyExplicitExpiredOrUnauthorizedCredentials() {
+        assertEquals(
+            RefreshFailureDisposition.INVALID_CREDENTIALS,
+            refreshFailureDisposition(ApiError.Http(401, "TOKEN_EXPIRED", "expired", emptyList())),
+        )
+        assertEquals(
+            RefreshFailureDisposition.INVALID_CREDENTIALS,
+            refreshFailureDisposition(ApiError.Http(401, "UNAUTHORIZED", "invalid", emptyList())),
+        )
+        assertEquals(
+            RefreshFailureDisposition.TRANSIENT,
+            refreshFailureDisposition(ApiError.Network("offline")),
+        )
+        assertEquals(
+            RefreshFailureDisposition.TRANSIENT,
+            refreshFailureDisposition(ApiError.Http(503, "SERVICE_UNAVAILABLE", "retry", emptyList())),
+        )
+        assertEquals(
+            RefreshFailureDisposition.TRANSIENT,
+            refreshFailureDisposition(ApiError.Http(401, "LOGIN_REQUIRED", "login", emptyList())),
+        )
+    }
+
+    @Test
     fun allowedHttpsOriginReceivesProviderToken() {
         var providerCalls = 0
         val provider = SessionTokenProvider {
@@ -29,6 +64,7 @@ class AuthenticatedTokenInterceptorTest {
         )
 
         assertEquals("Bearer session-token", result.authorization)
+        assertEquals(0L, result.sessionGeneration)
         assertEquals(1, providerCalls)
     }
 
@@ -97,8 +133,11 @@ class AuthenticatedTokenInterceptorTest {
         }
 
         val request = requireNotNull(observedRequest)
-        return ObservedRequest(request.header("Authorization"))
+        return ObservedRequest(
+            authorization = request.header("Authorization"),
+            sessionGeneration = request.tag<AuthenticatedSessionTag>()?.generation,
+        )
     }
 
-    private data class ObservedRequest(val authorization: String?)
+    private data class ObservedRequest(val authorization: String?, val sessionGeneration: Long?)
 }

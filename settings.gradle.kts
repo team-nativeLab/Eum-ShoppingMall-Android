@@ -39,4 +39,5 @@ include(
     ":feature:catalog",
     ":feature:events",
     ":feature:support",
+    ":feature:reviews",
 )

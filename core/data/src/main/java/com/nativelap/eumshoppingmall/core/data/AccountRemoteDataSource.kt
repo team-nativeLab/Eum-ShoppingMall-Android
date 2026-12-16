@@ -19,6 +19,7 @@ import com.nativelap.eumshoppingmall.core.network.ApiSocialAccount
 import com.nativelap.eumshoppingmall.core.network.ApiSocialLinkRequest
 import com.nativelap.eumshoppingmall.core.network.ApiWithdrawalCheck
 import com.nativelap.eumshoppingmall.core.network.ApiWithdrawalRequest
+import com.nativelap.eumshoppingmall.core.network.AuthenticatedSessionTag
 import kotlinx.serialization.json.JsonElement
 
 interface AccountRemoteDataSource {
@@ -41,7 +42,7 @@ interface AccountRemoteDataSource {
     suspend fun redeemCoupon(code: String): ApiCoupon
     suspend fun points(page: Int, size: Int): ApiPoints
     suspend fun withdrawalCheck(): ApiWithdrawalCheck
-    suspend fun withdraw(body: ApiWithdrawalRequest)
+    suspend fun withdraw(body: ApiWithdrawalRequest, generation: Long)
 }
 
 class AccountRemoteDataSourceImpl(
@@ -75,7 +76,7 @@ class AccountRemoteDataSourceImpl(
     override suspend fun redeemCoupon(code: String) = executor.execute { service.redeemCoupon(ApiCouponRedeemRequest(code)) }
     override suspend fun points(page: Int, size: Int) = executor.execute { service.getPoints(page, size) }
     override suspend fun withdrawalCheck() = executor.execute { service.getWithdrawalCheck() }
-    override suspend fun withdraw(body: ApiWithdrawalRequest) {
-        executor.executeVoid { service.withdraw(body) }
+    override suspend fun withdraw(body: ApiWithdrawalRequest, generation: Long) {
+        executor.executeVoid { service.withdraw(body, AuthenticatedSessionTag(generation)) }
     }
 }

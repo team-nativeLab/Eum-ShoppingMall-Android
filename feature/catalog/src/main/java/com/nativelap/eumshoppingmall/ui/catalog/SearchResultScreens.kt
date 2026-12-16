@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,12 +115,25 @@ fun CatalogSearchResultsScreen(
                     ) {
                         if (uiModel.isLoading && uiModel.products.isEmpty()) {
                             item {
-                                Box(Modifier.fillMaxWidth().padding(vertical = EumSpacing.x40), contentAlignment = Alignment.Center) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = EumSpacing.x32),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
                                     CircularProgressIndicator()
                                 }
                             }
+                        } else if (uiModel.loadFailed) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = EumSpacing.x32),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text("검색 결과를 불러오지 못했습니다.", color = MaterialTheme.eumColors.textSecondary)
+                                    TextButton(onClick = { onEvent(CatalogSearchResultsEvent.RetryClicked) }) { Text("다시 시도") }
+                                }
+                            }
                         } else if (uiModel.products.isEmpty()) {
-                            item { Text("검색 결과가 없습니다.", modifier = Modifier.padding(vertical = EumSpacing.x40)) }
+                            item { Text("검색 결과가 없습니다.", Modifier.padding(EumSpacing.x20)) }
                         } else if (uiModel.isListLayout) {
                             items(uiModel.products, key = { it.id }) { product ->
                                 CatalogProductRow(
@@ -159,7 +173,22 @@ fun CatalogSearchResultsScreen(
                                 }
                             }
                         }
-                        if (hasMoreProducts) {
+                        if (uiModel.isLoadingMore) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(vertical = EumSpacing.x16),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    CircularProgressIndicator()
+                                }
+                            }
+                        } else if (uiModel.loadMoreFailed) {
+                            item {
+                                TextButton(onClick = { onEvent(CatalogSearchResultsEvent.LoadMoreClicked) }) {
+                                    Text("검색 결과를 더 불러오지 못했습니다. 다시 시도")
+                                }
+                            }
+                        } else if (hasMoreProducts) {
                             item {
                                 CatalogLoadMoreButton(onClick = { onEvent(CatalogSearchResultsEvent.LoadMoreClicked) })
                             }

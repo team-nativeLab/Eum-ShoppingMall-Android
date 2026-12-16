@@ -131,7 +131,7 @@ fun AccountScreen(
                         OutlinedButton(
                             enabled = !logoutInProgress,
                             onClick = {
-                                scope.launch {
+                                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
                                     logoutFailed = false
                                     logoutInProgress = true
                                     try {

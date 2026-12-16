@@ -167,7 +167,7 @@ class AccountViewModel(
         if (withdrawalRequestActive) return
         withdrawalRequestActive = true
         mutableState.value = mutableState.value.copy(withdrawing = true, error = null)
-        viewModelScope.launch {
+        viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             try {
                 val check = mutableState.value.withdrawal ?: getWithdrawalCheck()
                 if (!check.withdrawable) {

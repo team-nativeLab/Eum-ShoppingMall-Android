@@ -12,6 +12,7 @@ import com.nativelap.eumshoppingmall.core.network.ApiPopup
 import com.nativelap.eumshoppingmall.core.network.ApiProduct
 import com.nativelap.eumshoppingmall.core.network.ApiProductFacets
 import com.nativelap.eumshoppingmall.core.network.ApiProductSuggestion
+import com.nativelap.eumshoppingmall.core.network.ApiProductSummary
 import com.nativelap.eumshoppingmall.core.network.ApiService
 
 interface DiscoveryRemoteDataSource {
@@ -34,7 +35,7 @@ interface DiscoveryRemoteDataSource {
         collection: String?,
         page: Int,
         size: Int,
-    ): ApiPage<ApiProduct>
+    ): ApiPage<ApiProductSummary>
     suspend fun getProductFacets(categoryId: Long?, query: String?): ApiProductFacets
     suspend fun getProductSuggestions(query: String): List<ApiProductSuggestion>
     suspend fun getRecommendedProducts(limit: Int): List<ApiProduct>

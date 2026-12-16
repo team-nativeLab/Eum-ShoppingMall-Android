@@ -22,6 +22,7 @@ fun AccountDrawerRoute(
     isLoggedIn: Boolean,
     onCloseClick: () -> Unit,
     onMenuClick: (menuId: String) -> Unit,
+    onLogoutClick: () -> Unit,
     onUnavailableAction: () -> Unit,
 ) {
     // 드로어는 Dialog 창에 뜬다. Screen이 디자인 토큰 dim을 직접 그리므로 창 기본 dim은 끈다.
@@ -55,13 +56,9 @@ fun AccountDrawerRoute(
         onEvent = { event ->
             when (event) {
                 AccountDrawerScreenEvent.CloseClicked -> closeThen(onCloseClick)
-
                 is AccountDrawerScreenEvent.MenuClicked -> closeThen { onMenuClick(event.menuId) }
-
-                // 내 정보(A-23)와 로그아웃은 아직 연결되어 있지 않다.
-                AccountDrawerScreenEvent.ProfileClicked,
-                AccountDrawerScreenEvent.LogoutClicked,
-                -> closeThen(onUnavailableAction)
+                AccountDrawerScreenEvent.LogoutClicked -> closeThen(onLogoutClick)
+                AccountDrawerScreenEvent.ProfileClicked -> closeThen(onUnavailableAction)
             }
         },
     )

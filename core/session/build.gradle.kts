@@ -10,3 +10,8 @@ android {
     compileSdk = 37
     defaultConfig { minSdk = 34 }
 }
+
+dependencies {
+    implementation(libs.kotlinx.coroutines.core)
+    testImplementation(libs.junit)
+}

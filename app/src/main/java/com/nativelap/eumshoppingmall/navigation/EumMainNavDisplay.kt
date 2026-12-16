@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.navigation
 
+import android.net.Uri
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
@@ -11,6 +12,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,10 +34,17 @@ import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import com.nativelap.eumshoppingmall.BuildConfig
 import com.nativelap.eumshoppingmall.R
+import com.nativelap.eumshoppingmall.core.model.catalog.ProductQuery
+import com.nativelap.eumshoppingmall.core.model.catalog.ProductSummary
 import com.nativelap.eumshoppingmall.data.local.CartLine
 import com.nativelap.eumshoppingmall.data.local.CartLineReplaceResult
 import com.nativelap.eumshoppingmall.feature.account.view.AccountRoute
 import com.nativelap.eumshoppingmall.feature.account.viewmodel.AccountPage
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogDetailFeatureRoute
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogDetailState
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogFeatureViewModel
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogProductsViewModel
+import com.nativelap.eumshoppingmall.feature.catalog.CatalogSkuSelection
 import com.nativelap.eumshoppingmall.feature.support.view.MemberInquiryPendingScreen
 import com.nativelap.eumshoppingmall.feature.support.view.PublicContentRoute
 import com.nativelap.eumshoppingmall.feature.support.view.SupportApiHomeRoute
@@ -53,18 +62,22 @@ import com.nativelap.eumshoppingmall.ui.catalog.CartAddOutcome
 import com.nativelap.eumshoppingmall.ui.catalog.CartEditOutcome
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogCategoryDefinitions
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogCategoryRoute
+import com.nativelap.eumshoppingmall.ui.catalog.CatalogPriceUiModel
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogProductDetailRoute
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogProductListRoute
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogProductUiModel
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogSearchResultsRoute
 import com.nativelap.eumshoppingmall.ui.catalog.CatalogSearchRoute
+import com.nativelap.eumshoppingmall.ui.catalog.ProductListPreset
 import com.nativelap.eumshoppingmall.ui.catalog.QuickCartGate
+import com.nativelap.eumshoppingmall.ui.catalog.SafetyCertificationType
 import com.nativelap.eumshoppingmall.ui.catalog.clearedIfShown
 import com.nativelap.eumshoppingmall.ui.catalog.formatWonLabel
 import com.nativelap.eumshoppingmall.ui.catalog.rememberCartAddSnackbarHostState
 import com.nativelap.eumshoppingmall.ui.catalog.resolveHomeQuickCartLine
 import com.nativelap.eumshoppingmall.ui.catalog.resolveQuickCartLine
 import com.nativelap.eumshoppingmall.ui.catalog.saveAddToCartLines
+import com.nativelap.eumshoppingmall.ui.catalog.toCartLines
 import com.nativelap.eumshoppingmall.ui.checkout.view.CheckoutAddressRoute
 import com.nativelap.eumshoppingmall.ui.checkout.view.CheckoutPaymentRoute
 import com.nativelap.eumshoppingmall.ui.checkout.view.checkoutPaymentCanComplete
@@ -91,6 +104,7 @@ import com.nativelap.eumshoppingmall.ui.screendata.ShoppingScreenDataProvider
 import com.nativelap.eumshoppingmall.ui.splash.SplashOverlay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 import com.nativelap.eumshoppingmall.feature.catalog.CatalogRoute as ApiCatalogRoute
 import com.nativelap.eumshoppingmall.feature.events.EventsRoute as ApiEventsRoute
 import com.nativelap.eumshoppingmall.feature.home.HomeRoute as ApiHomeRoute
@@ -129,11 +143,17 @@ fun EumMainNavDisplay(
     val navigator = remember(navigationState) { EumMainNavigator(navigationState) }
     val tokenStore = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SecureTokenStore>() }
     val loginSession = rememberEumLoginSession(tokenStore.hasValidSession())
+    var previousLoginState by remember { mutableStateOf(loginSession.isLoggedIn) }
+    LaunchedEffect(tokenStore) {
+        tokenStore.sessionState.collect { loginSession.updateSessionState(tokenStore.hasValidSession()) }
+    }
     val sessionExpiredEvents = remember { org.koin.mp.KoinPlatform.getKoin().get<com.nativelap.eumshoppingmall.core.session.SessionExpiredEventBus>() }
     LaunchedEffect(sessionExpiredEvents, navigator, loginSession) {
         sessionExpiredEvents.events.collect {
-            loginSession.markLoggedOut()
-            navigator.clearSessionAndOpenHome()
+            if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
+                loginSession.markLoggedOut()
+                navigator.clearSessionAndOpenHome()
+            }
         }
     }
     val loginAuthenticator = remember { createLoginAuthenticator() }
@@ -145,6 +165,7 @@ fun EumMainNavDisplay(
     val snackbarHostState = remember { SnackbarHostState() }
     val signupWelcomeMessage = stringResource(R.string.flow_signup_welcome)
     val unavailableActionMessage = stringResource(R.string.flow_feature_unavailable)
+    val logoutFailureMessage = stringResource(R.string.account_logout_failure)
     val claimMockSubmissionDescriptionFormat = stringResource(R.string.request_mock_submission_format)
     val claimSubmissionDescriptions = rememberClaimSubmissionDescriptions()
     val saveClaimSubmissionDescription: (String, String) -> Unit = { orderId, description ->
@@ -165,16 +186,37 @@ fun EumMainNavDisplay(
             }
         }
     }
-    val entryContext = remember(navigator, loginSession, screenDataProvider, showUnavailableAction, claimSubmissionDescriptions.value, saveClaimSubmissionDescription, claimMockSubmissionDescriptionFormat) {
+    val showLogoutFailure: () -> Unit = remember(snackbarHostState, orderScope, logoutFailureMessage) {
+        {
+            orderScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(message = logoutFailureMessage, duration = SnackbarDuration.Long)
+            }
+        }
+    }
+    val entryContext = remember(navigator, loginSession, screenDataProvider, showUnavailableAction, showLogoutFailure, claimSubmissionDescriptions.value, saveClaimSubmissionDescription, claimMockSubmissionDescriptionFormat) {
         EumEntryContext(
             navigator,
             loginSession,
             screenDataProvider,
             showUnavailableAction,
+            showLogoutFailure,
             claimSubmissionDescriptions.value,
             saveClaimSubmissionDescription,
             claimMockSubmissionDescriptionFormat,
         )
+    }
+    val favoriteToggles = rememberFavoriteToggles(
+        initialFavoriteIds = emptySet(),
+        isLoggedIn = loginSession.isLoggedIn,
+        onLoginRequired = entryContext::openLogin,
+    )
+    LaunchedEffect(loginSession.isLoggedIn) {
+        if (previousLoginState && !loginSession.isLoggedIn) {
+            favoriteToggles.clear()
+            navigator.resetAfterLogout()
+        }
+        previousLoginState = loginSession.isLoggedIn
     }
     DismissSnackbarOnNavigationChange(snackbarHostState, navigationState.currentBackStack.lastOrNull())
     val currentOnCartItemsRemoved by rememberUpdatedState(onCartItemsRemoved)
@@ -433,6 +475,11 @@ fun EumMainNavDisplay(
                             }
                         }
                     },
+                    onLogoutClick = {
+                        if (navigator.popIfTop(EumDestination.Drawer)) {
+                            navigator.push(EumDestination.AccountSettings)
+                        }
+                    },
                     onUnavailableAction = {
                         navigator.popIfTop(EumDestination.Drawer)
                         showUnavailableAction()
@@ -480,36 +527,71 @@ fun EumMainNavDisplay(
                 )
             }
             entry<EumDestination.ProductDetail> { destination ->
-                CatalogProductDetailRoute(
-                    uiModel = remember(destination) { screenDataProvider.productDetail(destination.productId) },
-                    onBackClick = { navigator.goBack() },
-                    onCartClick = { navigator.navigateToTab(MainNavigationTab.Cart) },
-                    onBuyNowClick = { lines ->
-                        val snapshot = checkoutOrderSnapshot(lines, CheckoutOrderSource.BuyNow)
-                        if (snapshot == null) {
-                            showUnavailableAction()
-                        } else {
-                            activeCheckoutOrder = snapshot
-                            entryContext.open(EumDestination.CheckoutAddress())
-                        }
-                    },
-                    onPriceInquiryClick = { productName -> entryContext.open(EumDestination.InquiryWrite(productName)) },
-                    onProductClick = { productId -> navigator.push(EumDestination.ProductDetail(productId)) },
-                    isLoggedIn = loginSession.isLoggedIn,
-                    onLoginRequired = entryContext::openLogin,
-                    onAllReviewsClick = { productId -> navigator.push(EumDestination.ProductReviews(productId)) },
-                    onReviewWriteClick = { productId -> entryContext.open(EumDestination.ReviewWrite(productId)) },
-                    onQuestionWriteClick = { productId -> entryContext.open(EumDestination.ProductInquiryWrite(productId)) },
-                    onAddToCart = onAddToCart,
-                    editSourceLineId = destination.editSourceLineId,
-                    editSourceLine = destination.editSourceLineId?.let { lineId -> currentSavedCartLines?.firstOrNull { it.lineId() == lineId } },
-                    isCartLoaded = currentSavedCartLines != null,
-                    onReplaceCartLine = onReplaceCartLine,
-                    onCartEditNotice = { notice -> cartEditOutcome = CartEditOutcome(serial = System.nanoTime(), notice = notice) },
-                    cartAddOutcome = currentCartAddOutcome,
-                    onCartAddOutcomeChange = { outcome -> cartAddOutcome = outcome },
-                    onUnavailableAction = showUnavailableAction,
-                )
+                val apiProductId = destination.productId.toLongOrNull()
+                if (apiProductId == null || destination.editSourceLineId != null) {
+                    CatalogProductDetailRoute(
+                        uiModel = remember(destination) { screenDataProvider.productDetail(destination.productId) },
+                        onBackClick = { navigator.goBack() },
+                        onCartClick = { navigator.navigateToTab(MainNavigationTab.Cart) },
+                        onBuyNowClick = { lines ->
+                            val snapshot = checkoutOrderSnapshot(lines, CheckoutOrderSource.BuyNow)
+                            if (snapshot == null) {
+                                showUnavailableAction()
+                            } else {
+                                activeCheckoutOrder = snapshot
+                                entryContext.open(EumDestination.CheckoutAddress())
+                            }
+                        },
+                        onPriceInquiryClick = { productName -> entryContext.open(EumDestination.InquiryWrite(productName)) },
+                        onProductClick = { productId -> navigator.push(EumDestination.ProductDetail(productId)) },
+                        isLoggedIn = loginSession.isLoggedIn,
+                        onLoginRequired = entryContext::openLogin,
+                        onAllReviewsClick = { productId -> navigator.push(EumDestination.ProductReviews(productId)) },
+                        onReviewWriteClick = { productId -> entryContext.open(EumDestination.ReviewWrite(productId)) },
+                        onQuestionWriteClick = { productId -> entryContext.open(EumDestination.ProductInquiryWrite(productId)) },
+                        onAddToCart = onAddToCart,
+                        editSourceLineId = destination.editSourceLineId,
+                        editSourceLine = destination.editSourceLineId?.let { lineId -> currentSavedCartLines?.firstOrNull { it.lineId() == lineId } },
+                        isCartLoaded = currentSavedCartLines != null,
+                        onReplaceCartLine = onReplaceCartLine,
+                        onCartEditNotice = { notice -> cartEditOutcome = CartEditOutcome(serial = System.nanoTime(), notice = notice) },
+                        cartAddOutcome = currentCartAddOutcome,
+                        onCartAddOutcomeChange = { outcome -> cartAddOutcome = outcome },
+                        onUnavailableAction = showUnavailableAction,
+                    )
+                } else {
+                    val viewModel = koinViewModel<CatalogFeatureViewModel>()
+                    CatalogDetailFeatureRoute(
+                        viewModel = viewModel,
+                        productId = apiProductId,
+                        onBack = { navigator.goBack() },
+                        onCart = { navigator.navigateToTab(MainNavigationTab.Cart) },
+                        onBuyNow = { selections ->
+                            val lines = currentCatalogLines(viewModel, selections)
+                            val snapshot = lines?.let { checkoutOrderSnapshot(it, CheckoutOrderSource.BuyNow) }
+                            if (snapshot == null) {
+                                showUnavailableAction()
+                            } else {
+                                activeCheckoutOrder = snapshot
+                                entryContext.open(EumDestination.CheckoutAddress())
+                            }
+                        },
+                        onPriceInquiry = { productName -> entryContext.open(EumDestination.InquiryWrite(productName)) },
+                        onProductClick = { id -> navigator.push(EumDestination.ProductDetail(id.toString())) },
+                        onReviewsClick = { id -> navigator.push(EumDestination.ProductReviews(id.toString())) },
+                        onReviewWriteClick = { id -> entryContext.open(EumDestination.ReviewWrite(id.toString())) },
+                        onQuestionWriteClick = { id -> entryContext.open(EumDestination.ProductInquiryWrite(id.toString())) },
+                        isFavorite = favoriteToggles.isFavorite(apiProductId.toString()),
+                        onFavoriteClick = { productId, _ -> favoriteToggles.toggle(productId.toString()) },
+                        isLoggedIn = loginSession.isLoggedIn,
+                        onLoginRequired = entryContext::openLogin,
+                        onAddToCart = { selections ->
+                            val lines = currentCatalogLines(viewModel, selections)
+                            if (lines == null) showUnavailableAction() else onAddToCart(lines)
+                        },
+                        imageBaseUrl = BuildConfig.API_BASE_URL,
+                    )
+                }
             }
             entry<EumDestination.CheckoutAddress> { destination ->
                 CheckoutAddressRoute(
@@ -635,18 +717,20 @@ fun EumMainNavDisplay(
                     socialAvailability = mapOf("kakao" to socialCredentials.isAvailable("kakao"), "google" to socialCredentials.isAvailable("google")),
                     onLinkSocial = { provider -> context.findActivity()?.let { socialCredentials.tokenFor(provider, it) } },
                     onLogout = {
-                        appAuthRepository.logout()
-                        loginSession.markLoggedOut()
-                        navigator.clearSessionAndOpenHome()
+                        try {
+                            appAuthRepository.logout()
+                        } finally {
+                            if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
+                                loginSession.markLoggedOut()
+                                navigator.clearSessionAndOpenHome()
+                            }
+                        }
                     },
                     onWithdrawn = {
-                        try {
-                            appAuthRepository.clearSession()
-                        } catch (failure: Exception) {
-                            throw IllegalStateException("탈퇴 상태를 확인하지 못했습니다. 다시 시도해 주세요.", failure)
+                        if (shouldResetAfterSessionEnd(tokenStore.accessTokenSnapshot())) {
+                            loginSession.markLoggedOut()
+                            navigator.clearSessionAndOpenHome()
                         }
-                        loginSession.markLoggedOut()
-                        navigator.clearSessionAndOpenHome()
                     },
                 )
             }
@@ -764,3 +848,96 @@ private fun checkoutUiModelForOrder(
         finalAmountWon = null,
     ),
 )
+
+private fun currentCatalogLines(
+    viewModel: CatalogFeatureViewModel,
+    selections: List<CatalogSkuSelection>,
+): List<CartLine>? {
+    val product = (viewModel.state.value as? CatalogDetailState.Ready)?.product ?: return null
+    return selections.toCartLines(product)
+}
+
+private fun productQueryForPreset(preset: ProductListPreset): ProductQuery = ProductQuery(
+    collection = when (preset) {
+        ProductListPreset.Best -> "featured"
+
+        ProductListPreset.Today -> "today"
+
+        ProductListPreset.Discount -> "discounted"
+
+        ProductListPreset.All,
+        ProductListPreset.Recommended,
+        -> null
+    },
+)
+
+internal fun ProductSummary.toHomeProductUiModel(): HomeProductUiModel = HomeProductUiModel(
+    id = id.toString(),
+    name = name,
+    priceLabel = price?.takeIf { priceVisible }?.let(::formatWonLabel),
+    ratingLabel = rating?.let { String.format(java.util.Locale.KOREA, "%.1f", it) },
+    ratingValue = rating?.toFloat(),
+    originalPriceLabel = listPrice?.takeIf { priceVisible }?.let(::formatWonLabel),
+    imageUrl = resolveApiImageUrl(imageUrl),
+    imageDescription = name,
+    isSoldOut = soldOut,
+    isPriceUndisclosed = !priceVisible,
+    unitPriceWon = price?.takeIf { priceVisible },
+    serverStatus = status,
+    serverCategoryId = categoryId,
+    optionRequired = optionRequired,
+    defaultSkuId = defaultSkuId,
+    hasOptions = optionRequired,
+)
+
+internal fun ProductSummary.toCatalogProductUiModel(): CatalogProductUiModel {
+    val catalogPrice = if (!priceVisible) {
+        CatalogPriceUiModel.Undisclosed
+    } else {
+        CatalogPriceUiModel.Available(
+            currentLabel = price?.let(::formatWonLabel).orEmpty(),
+            originalLabel = listPrice?.let(::formatWonLabel),
+            unitPriceWon = price,
+        )
+    }
+    return CatalogProductUiModel(
+        id = id.toString(),
+        name = name,
+        price = catalogPrice,
+        imageUrl = resolveApiImageUrl(imageUrl),
+        imageDescription = name,
+        subtitle = brand,
+        ratingLabel = rating?.let { String.format(java.util.Locale.KOREA, "%.1f", it) },
+        reviewCountLabel = reviewCount.toString(),
+        isSoldOut = soldOut,
+        serverStatus = status,
+        ratingValue = rating?.toFloat(),
+        serverCategoryId = categoryId,
+        optionRequired = optionRequired,
+        defaultSkuId = defaultSkuId,
+        hasOptions = optionRequired,
+        brandName = brand,
+        safetyCertifications = certifications.mapNotNull { certification ->
+            when (certification.code) {
+                "KCS" -> SafetyCertificationType.KcSafety
+                "SELF_CONFIRMATION" -> SafetyCertificationType.SelfSafetyCheck
+                "TYPE_APPROVAL" -> SafetyCertificationType.TypeApproval
+                else -> null
+            }
+        }.toSet(),
+        serverCertificationCodes = certifications.map { certification -> certification.code }.toSet(),
+    )
+}
+
+private fun resolveApiImageUrl(value: String?): String? {
+    val imageUrl = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+    val uri = Uri.parse(imageUrl)
+    val apiBaseUri = Uri.parse(BuildConfig.API_BASE_URL)
+    val imagePort = uri.port.takeIf { it >= 0 } ?: 443
+    val basePort = apiBaseUri.port.takeIf { it >= 0 } ?: 443
+    return when {
+        apiBaseUri.scheme.equals("https", ignoreCase = true) && imageUrl.startsWith("/") && !imageUrl.startsWith("//") && uri.host == null -> apiBaseUri.buildUpon().encodedPath(imageUrl).build().toString()
+        uri.scheme.equals("https", ignoreCase = true) && uri.host.equals(apiBaseUri.host, ignoreCase = true) && imagePort == basePort -> imageUrl
+        else -> null
+    }
+}

@@ -1,16 +1,23 @@
 package com.nativelap.eumshoppingmall.core.session
 
-/** Provides a current access token to authenticated clients without defining refresh policy. */
+import kotlinx.coroutines.flow.StateFlow
+
 fun interface SessionTokenProvider {
     fun accessToken(): String?
+    fun accessTokenSnapshot(): AccessTokenSnapshot? = accessToken()?.let { AccessTokenSnapshot(it, 0L) }
 }
 
-/** Secure persistence contract; a platform implementation must be supplied before authenticated use. */
+data class AccessTokenSnapshot(val token: String, val generation: Long)
+
 interface SecureTokenStore : SessionTokenProvider {
+    val sessionState: StateFlow<Boolean>
     fun hasValidSession(): Boolean
     suspend fun refreshToken(): String?
     suspend fun saveAccessToken(token: String)
     suspend fun saveSession(tokens: SessionTokens)
+    suspend fun saveRefreshedSession(expectedRefreshToken: String, tokens: SessionTokens): Boolean
+    suspend fun clearIfRefreshTokenMatches(expectedRefreshToken: String): Boolean
+    suspend fun takeSessionIfGenerationMatches(generation: Long): SessionTokens?
     suspend fun clear()
 }
 
@@ -22,5 +29,5 @@ data class SessionTokens(
 )
 
 fun interface SessionRefreshHandler {
-    suspend fun refreshSession(): Boolean
+    suspend fun refreshSession(expectedGeneration: Long): Boolean
 }

@@ -1,15 +1,43 @@
 package com.nativelap.eumshoppingmall.core.network
 
+import kotlinx.serialization.json.JsonElement
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ApiService {
     @GET("api/v1/app/config")
     suspend fun getAppConfig(): Response<ApiEnvelope<ApiAppConfig>>
+
+    @POST("api/v1/app/auth/login")
+    suspend fun login(@Body request: ApiLoginRequest): Response<ApiEnvelope<ApiAppTokens>>
+
+    @POST("api/v1/app/auth/refresh")
+    suspend fun refresh(@Body request: ApiRefreshRequest): Response<ApiEnvelope<ApiAppTokens>>
+
+    @POST("api/v1/app/auth/logout")
+    suspend fun logout(
+        @Body request: ApiRefreshRequest,
+        @Header("Authorization") authorization: String,
+    ): Response<ApiEnvelope<JsonElement>>
+
+    @GET("api/v1/products/{productId}")
+    suspend fun getProductDetail(@Path("productId") productId: Long): Response<ApiEnvelope<ApiProductDetail>>
+
+    @GET("api/v1/products/{productId}/related")
+    suspend fun getRelatedProducts(
+        @Path("productId") productId: Long,
+        @Query("limit") limit: Int = 10,
+    ): Response<ApiEnvelope<List<ApiProductSummary>>>
 
     @GET("api/v1/home")
     suspend fun getHome(): Response<ApiEnvelope<ApiHome>>
@@ -33,17 +61,84 @@ interface ApiService {
     suspend fun getProducts(
         @Query("categoryId") categoryId: Long? = null,
         @Query("query") query: String? = null,
-        @Query("brand") brands: List<String> = emptyList(),
+        @Query("brand") brands: List<String>? = null,
         @Query("minPrice") minPrice: Long? = null,
         @Query("maxPrice") maxPrice: Long? = null,
         @Query("certified") certified: Boolean? = null,
-        @Query("certification") certifications: List<String> = emptyList(),
+        @Query("certification") certifications: List<String>? = null,
         @Query("excludeSoldOut") excludeSoldOut: Boolean? = null,
         @Query("sort") sort: String? = null,
         @Query("collection") collection: String? = null,
         @Query("page") page: Int = 0,
         @Query("size") size: Int = 24,
-    ): Response<ApiEnvelope<ApiPage<ApiProduct>>>
+    ): Response<ApiEnvelope<ApiPage<ApiProductSummary>>>
+
+    @GET("api/v1/products/{productId}/reviews/summary")
+    suspend fun getReviewSummary(@Path("productId") productId: Long): Response<ApiEnvelope<ApiProductReviewSummary>>
+
+    @GET("api/v1/products/{productId}/reviews")
+    suspend fun getReviews(
+        @Path("productId") productId: Long,
+        @Query("sort") sort: String = "latest",
+        @Query("photoOnly") photoOnly: Boolean = false,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 10,
+    ): Response<ApiEnvelope<ApiPage<ApiProductReview>>>
+
+    @POST("api/v1/products/{productId}/reviews")
+    suspend fun createReview(
+        @Path("productId") productId: Long,
+        @Body request: ApiCreateReviewRequest,
+    ): Response<ApiEnvelope<ApiProductReview>>
+
+    @PATCH("api/v1/products/{productId}/reviews/{reviewId}")
+    suspend fun updateReview(
+        @Path("productId") productId: Long,
+        @Path("reviewId") reviewId: Long,
+        @Body request: ApiUpdateReviewRequest,
+    ): Response<ApiEnvelope<ApiProductReview>>
+
+    @DELETE("api/v1/products/{productId}/reviews/{reviewId}")
+    suspend fun deleteReview(
+        @Path("productId") productId: Long,
+        @Path("reviewId") reviewId: Long,
+    ): Response<ApiEnvelope<JsonElement>>
+
+    @POST("api/v1/products/{productId}/reviews/{reviewId}/reports")
+    suspend fun reportReview(
+        @Path("productId") productId: Long,
+        @Path("reviewId") reviewId: Long,
+        @Body request: ApiReviewReportRequest,
+    ): Response<ApiEnvelope<ApiReviewReport>>
+
+    @GET("api/v1/me/reviewable-items")
+    suspend fun getReviewableItems(): Response<ApiEnvelope<List<ApiReviewableItem>>>
+
+    @Multipart
+    @POST("api/v1/me/uploads")
+    suspend fun uploadReviewImage(
+        @Query("purpose") purpose: String = "REVIEW",
+        @Part file: MultipartBody.Part,
+    ): Response<ApiEnvelope<ApiCustomerUpload>>
+
+    @GET("api/v1/products/{productId}/questions")
+    suspend fun getProductQuestions(
+        @Path("productId") productId: Long,
+        @Query("page") page: Int = 0,
+        @Query("size") size: Int = 10,
+    ): Response<ApiEnvelope<ApiPage<ApiProductQuestion>>>
+
+    @POST("api/v1/products/{productId}/questions")
+    suspend fun createProductQuestion(
+        @Path("productId") productId: Long,
+        @Body request: ApiCreateProductQuestionRequest,
+    ): Response<ApiEnvelope<ApiProductQuestion>>
+
+    @DELETE("api/v1/products/{productId}/questions/{questionId}")
+    suspend fun deleteProductQuestion(
+        @Path("productId") productId: Long,
+        @Path("questionId") questionId: Long,
+    ): Response<ApiEnvelope<JsonElement>>
 
     @GET("api/v1/products/facets")
     suspend fun getProductFacets(@Query("categoryId") categoryId: Long?, @Query("query") query: String?): Response<ApiEnvelope<ApiProductFacets>>
