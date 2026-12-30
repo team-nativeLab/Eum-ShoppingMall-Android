@@ -71,6 +71,7 @@ data class AccountSettingUiModel(
     val lastConsentChangedLabel: String,
     // false면 알림·수신 토글을 비활성으로 두고 준비 중 안내를 보인다(저장·전송 경로가 없을 때).
     val areTogglesAvailable: Boolean = true,
+    val isMarketingConsentWithdrawalAvailable: Boolean = false,
 )
 
 sealed interface MyPageScreenEvent {

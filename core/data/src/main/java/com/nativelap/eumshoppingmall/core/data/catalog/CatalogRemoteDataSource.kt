@@ -44,5 +44,5 @@ class CatalogRemoteDataSourceImpl(
 
     override suspend fun getShippingPolicy() = apiExecutor.execute { apiService.getShippingPolicy() }
 
-    override suspend fun getShippingLegalDocument() = apiExecutor.execute { apiService.getLegalDocument("shipping") }
+    override suspend fun getShippingLegalDocument() = apiExecutor.execute { apiService.getShippingLegalDocument("shipping") }
 }

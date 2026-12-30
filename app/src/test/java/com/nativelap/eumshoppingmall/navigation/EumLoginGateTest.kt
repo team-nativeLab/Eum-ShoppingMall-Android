@@ -1,5 +1,6 @@
 package com.nativelap.eumshoppingmall.navigation
 
+import androidx.compose.runtime.mutableStateOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,6 +8,31 @@ import org.junit.Test
 
 class EumLoginGateTest {
     private val checkoutDestination = EumDestination.CheckoutAddress(orderedCartLineIds = listOf("line-1"))
+
+    @Test
+    fun coldStartSessionGateUsesRestoreResult() {
+        val restoredSession = EumLoginSession(mutableStateOf(false))
+        val failedRestore = EumLoginSession(mutableStateOf(false))
+
+        restoredSession.restoreSession(restored = true)
+        failedRestore.restoreSession(restored = false)
+
+        assertTrue(restoredSession.isLoggedIn)
+        assertFalse(failedRestore.isLoggedIn)
+    }
+
+    @Test
+    fun completedLoginOrLogoutIsNotOverwrittenByLateRestoreResult() {
+        val session = EumLoginSession(mutableStateOf(false))
+
+        session.markLoggedIn()
+        session.restoreSession(restored = false)
+        assertTrue(session.isLoggedIn)
+
+        session.markLoggedOut()
+        session.restoreSession(restored = true)
+        assertFalse(session.isLoggedIn)
+    }
 
     @Test
     fun loggedInUserGoesToTargetDirectly() {

@@ -20,7 +20,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
-class AccountRepositoryImpl(private val remote: AccountRemoteDataSource, private val tokenStore: SecureTokenStore) : AccountRepository {
+class AccountRepositoryImpl(
+    private val remote: AccountRemoteDataSource,
+    private val tokenStore: SecureTokenStore,
+    private val coordinator: com.nativelap.eumshoppingmall.core.network.TokenRefreshCoordinator,
+) : AccountRepository {
     override suspend fun getProfile() = remote.profile().toDomain()
     override suspend fun updateName(name: String) = remote.updateName(name).toDomain()
     override suspend fun updatePassword(currentPassword: String, newPassword: String) = remote.updatePassword(currentPassword, newPassword)
@@ -41,15 +45,24 @@ class AccountRepositoryImpl(private val remote: AccountRemoteDataSource, private
     override suspend fun getPoints(page: Int, size: Int) = remote.points(page, size).toDomain()
     override suspend fun getWithdrawalCheck() = remote.withdrawalCheck().toDomain()
     override suspend fun withdraw(request: WithdrawalInput) {
-        withdrawAndClearSession(tokenStore) { generation ->
-            remote.withdraw(ApiWithdrawalRequest(request.password, request.reason, request.reasonDetail), generation)
-        }
+        withdrawAndClearSession(
+            tokenStore,
+            withdraw = { generation -> remote.withdraw(ApiWithdrawalRequest(request.password, request.reason, request.reasonDetail), generation) },
+            clear = coordinator::expireSessionIfGenerationMatches,
+        )
     }
 
     private fun AddressInput.toRequest() = ApiAddressRequest(label, recipient, recipientPhone, zipCode, address, addressDetail, isDefault)
 }
 
-internal suspend fun withdrawAndClearSession(tokenStore: SecureTokenStore, withdraw: suspend (Long) -> Unit) {
+internal suspend fun withdrawAndClearSession(
+    tokenStore: SecureTokenStore,
+    clear: suspend (Long) -> Unit = {
+        tokenStore.takeSessionIfGenerationMatches(it)
+        Unit
+    },
+    withdraw: suspend (Long) -> Unit,
+) {
     val generation = tokenStore.accessTokenSnapshot()?.generation ?: throw IOException("Session is unavailable")
     withContext(NonCancellable) {
         val completed = withTimeoutOrNull(30_000L) {
@@ -57,6 +70,6 @@ internal suspend fun withdrawAndClearSession(tokenStore: SecureTokenStore, withd
             true
         }
         if (completed == null) throw IOException("Withdrawal confirmation timed out")
-        tokenStore.takeSessionIfGenerationMatches(generation)
+        clear(generation)
     }
 }

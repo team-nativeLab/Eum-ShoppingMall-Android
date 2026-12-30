@@ -1,22 +1,18 @@
 package com.nativelap.eumshoppingmall.core.network
 
+import android.util.Log
 import com.nativelap.eumshoppingmall.core.session.AccessTokenSnapshot
-import com.nativelap.eumshoppingmall.core.session.SessionRefreshHandler
 import com.nativelap.eumshoppingmall.core.session.SessionTokenProvider
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Route
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 
 object NetworkClients {
     fun json(): Json = Json { ignoreUnknownKeys = true }
@@ -30,7 +26,14 @@ object NetworkClients {
         .configureTimeouts(connectTimeoutMillis, readTimeoutMillis, writeTimeoutMillis)
         .apply {
             if (enableLogging) {
-                addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+                addInterceptor(
+                    HttpLoggingInterceptor { message ->
+                        val redactedMessage = message.replace(Regex("https?://\\S+")) { match ->
+                            match.value.substringBefore('?') + if ('?' in match.value) "?[REDACTED]" else ""
+                        }
+                        Log.d("EumNetwork", redactedMessage)
+                    }.apply { level = HttpLoggingInterceptor.Level.BASIC },
+                )
             }
         }
         .build()
@@ -58,8 +61,6 @@ object NetworkClients {
         .build()
 
     internal fun isAllowedTokenOrigin(configuredOrigin: HttpUrl, requestUrl: HttpUrl): Boolean = configuredOrigin.scheme == "https" &&
-        configuredOrigin.host == API_HOST &&
-        configuredOrigin.port == API_PORT &&
         requestUrl.scheme == configuredOrigin.scheme &&
         requestUrl.host == configuredOrigin.host &&
         requestUrl.port == configuredOrigin.port
@@ -82,25 +83,36 @@ internal class AuthenticatedTokenInterceptor(
     override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
         val requestUrl = chain.request().url
         val expectedGeneration = chain.request().tag(AuthenticatedSessionTag::class.java)?.generation
-        if (expectedGeneration != null && (
-                !NetworkClients.isAllowedTokenOrigin(configuredOrigin, requestUrl) ||
-                    tokenProvider.accessTokenSnapshot()?.generation != expectedGeneration
-                )
-        ) {
+        if (expectedGeneration != null && !NetworkClients.isAllowedTokenOrigin(configuredOrigin, requestUrl)) {
             throw java.io.IOException("Session changed before request")
         }
-        val requestBuilder = chain.request().newBuilder()
+        val request = chain.request().newBuilder()
             .removeHeader("Authorization")
-        if (NetworkClients.isAllowedTokenOrigin(configuredOrigin, requestUrl)) {
-            tokenProvider.accessTokenSnapshot()?.let { snapshot ->
-                if (expectedGeneration != null && snapshot.generation != expectedGeneration) {
-                    throw java.io.IOException("Session changed before request")
+            .apply {
+                if (NetworkClients.isAllowedTokenOrigin(configuredOrigin, requestUrl)) {
+                    val session = tokenProvider as? SessionTokenSnapshotProvider
+                    if (session != null) {
+                        val snapshot = session.sessionSnapshot()
+                        val stored = session.accessTokenSnapshot()
+                        if (expectedGeneration != null && stored?.generation != expectedGeneration) {
+                            throw java.io.IOException("Session changed before request")
+                        }
+                        snapshot.accessToken?.takeIf { it == stored?.token }?.let { token ->
+                            header("Authorization", "Bearer $token")
+                            tag(RequestSessionEpoch::class.java, RequestSessionEpoch(snapshot.epoch))
+                            tag(AuthenticatedSessionTag::class.java, AuthenticatedSessionTag(checkNotNull(stored).generation))
+                        }
+                    } else {
+                        if (expectedGeneration != null && tokenProvider.accessTokenSnapshot()?.generation != expectedGeneration) {
+                            throw java.io.IOException("Session changed before request")
+                        }
+                        tokenProvider.accessToken()?.let { token ->
+                            header("Authorization", "Bearer $token")
+                        }
+                    }
                 }
-                requestBuilder.header("Authorization", "Bearer ${snapshot.token}")
-                requestBuilder.tag(AuthenticatedSessionTag::class.java, AuthenticatedSessionTag(snapshot.generation))
             }
-        }
-        val request = requestBuilder.build()
+            .build()
         return chain.proceed(request)
     }
 }
@@ -118,82 +130,17 @@ class AuthenticatedRetrofitFactory(
     private val connectTimeoutMillis: Long,
     private val readTimeoutMillis: Long,
     private val writeTimeoutMillis: Long,
-    private val refreshHandler: SessionRefreshHandler? = null,
 ) {
-    fun create(tokenProvider: SessionTokenProvider): Retrofit {
-        val sessionAuthenticator = refreshHandler?.let { handler ->
-            SessionTokenAuthenticator(tokenProvider, handler)
-        }
-        return NetworkClients.retrofit(
+    fun create(tokenProvider: SessionTokenProvider, authenticator: Authenticator? = null): Retrofit = NetworkClients.retrofit(
+        baseUrl = baseUrl,
+        client = NetworkClients.authenticatedOkHttp(
             baseUrl = baseUrl,
-            client = NetworkClients.authenticatedOkHttp(
-                baseUrl = baseUrl,
-                tokenProvider = tokenProvider,
-                connectTimeoutMillis = connectTimeoutMillis,
-                readTimeoutMillis = readTimeoutMillis,
-                writeTimeoutMillis = writeTimeoutMillis,
-                authenticator = sessionAuthenticator,
-            ),
-            json = json,
-        )
-    }
+            tokenProvider = tokenProvider,
+            connectTimeoutMillis = connectTimeoutMillis,
+            readTimeoutMillis = readTimeoutMillis,
+            writeTimeoutMillis = writeTimeoutMillis,
+            authenticator = authenticator,
+        ),
+        json = json,
+    )
 }
-
-internal class SessionTokenAuthenticator(
-    private val tokenProvider: SessionTokenProvider,
-    private val refreshHandler: SessionRefreshHandler,
-) : Authenticator {
-    override fun authenticate(route: Route?, response: okhttp3.Response): okhttp3.Request? {
-        if (response.authenticationRetryCount() >= MAX_AUTHENTICATION_RETRIES) return null
-        if (response.request.url.encodedPath.contains("/app/auth/")) return null
-        val failedToken = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
-        val requestGeneration = response.request.tag<AuthenticatedSessionTag>()?.generation ?: return null
-        return SharedAuthenticatorRefreshLock.lock.withLock {
-            val currentToken = tokenForSameSessionRetry(requestGeneration, tokenProvider.accessTokenSnapshot()) ?: return null
-            currentToken.takeIf { it != failedToken }?.let { token ->
-                return response.request.newBuilder().header("Authorization", "Bearer $token").build()
-            }
-            try {
-                if (runBlocking { refreshHandler.refreshSession(requestGeneration) }) {
-                    tokenForSameSessionRetry(requestGeneration, tokenProvider.accessTokenSnapshot())?.let { token ->
-                        response.request.newBuilder().header("Authorization", "Bearer $token").build()
-                    }
-                } else {
-                    null
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-}
-
-private object SharedAuthenticatorRefreshLock {
-    val lock = ReentrantLock()
-}
-
-enum class RefreshFailureDisposition { INVALID_CREDENTIALS, TRANSIENT }
-
-fun refreshFailureDisposition(error: ApiError): RefreshFailureDisposition = if (error.httpStatus == 401 && error.code in setOf("UNAUTHORIZED", "TOKEN_EXPIRED")) {
-    RefreshFailureDisposition.INVALID_CREDENTIALS
-} else {
-    RefreshFailureDisposition.TRANSIENT
-}
-
-private fun okhttp3.Response.authenticationRetryCount(): Int {
-    var priorResponse = priorResponse
-    var retryCount = 0
-    while (priorResponse != null) {
-        if (priorResponse.code == 401 && priorResponse.request.header("Authorization") != null) {
-            retryCount += 1
-        }
-        priorResponse = priorResponse.priorResponse
-    }
-    return retryCount
-}
-
-private const val API_HOST = "eum.https.gsmsv.site"
-private const val API_PORT = 443
-private const val MAX_AUTHENTICATION_RETRIES = 1

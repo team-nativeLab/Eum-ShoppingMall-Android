@@ -332,6 +332,8 @@ class CatalogFeatureViewModel(
 
 private data class OptionalFetch<T>(val value: T?, val failed: Boolean)
 
+internal fun questionTitleForDisplay(title: String, isPrivate: Boolean, isMine: Boolean): String = if (shouldDisplayQuestionBody(isPrivate, isMine)) title else "비공개 문의"
+
 internal fun shouldDisplayQuestionBody(isPrivate: Boolean, isMine: Boolean): Boolean = !isPrivate || isMine
 
 internal fun canDeleteProductQuestion(isMine: Boolean, status: String): Boolean = isMine && status == "WAITING"
@@ -592,7 +594,7 @@ fun CatalogDetailFeatureRoute(
                     }
                     items(value.questions, key = { it.id }) { question ->
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Text("${question.title} · ${questionStatusLabel(question.status)} · ${localizedServerDateTime(question.createdAt)}")
+                            Text("${questionTitleForDisplay(question.title, question.isPrivate, question.isMine)} · ${questionStatusLabel(question.status)} · ${localizedServerDateTime(question.createdAt)}")
                             if (!shouldDisplayQuestionBody(question.isPrivate, question.isMine)) {
                                 Text("비밀글입니다.")
                             } else {

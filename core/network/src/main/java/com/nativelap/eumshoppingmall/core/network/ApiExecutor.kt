@@ -8,23 +8,7 @@ import retrofit2.Response
 import java.io.IOException
 
 class ApiExecutor(private val errorParser: ApiErrorParser) {
-    suspend fun executeUnit(request: suspend () -> Response<ApiEnvelope<JsonElement>>) {
-        val response = executeResponse(request)
-        val envelope = response.body()
-            ?: throw ApiException(ApiError.InvalidResponse(response.code(), "Response body was empty"))
-        validateSuccess(response, envelope)
-    }
-
-    suspend fun executeVoid(request: suspend () -> Response<ApiEnvelope<JsonElement>>) {
-        val response = executeResponse(request)
-        val envelope = response.body()
-            ?: throw ApiException(ApiError.InvalidResponse(response.code(), "Response body was empty"))
-        validateSuccess(response, envelope)
-        if (envelope.data != null && envelope.data != JsonNull) {
-            throw ApiException(ApiError.InvalidResponse(response.code(), "Expected an empty response"))
-        }
-    }
-
+    suspend fun executeUnit(request: suspend () -> Response<ApiEnvelope<JsonElement>>) = executeVoid(request)
     suspend fun <T : Any> execute(request: suspend () -> Response<ApiEnvelope<T>>): T {
         val response = executeResponse(request)
         val envelope = response.body()
@@ -46,9 +30,9 @@ class ApiExecutor(private val errorParser: ApiErrorParser) {
         }
         if (!response.isSuccessful) {
             val error = try {
-                errorParser.fromHttpError(response.code(), response.errorBody()?.string())
+                errorParser.fromHttpError(response.code(), response.errorBody()?.string(), response.headers()[RETRY_AFTER_HEADER])
             } catch (io: IOException) {
-                ApiError.Network(io.message)
+                ApiError.Network(io.message, response.headers()[RETRY_AFTER_HEADER])
             }
             throw ApiException(error)
         }
@@ -63,8 +47,47 @@ class ApiExecutor(private val errorParser: ApiErrorParser) {
                     code = envelope.code,
                     message = envelope.message,
                     fieldErrors = envelope.errors.orEmpty(),
+                    retryAfter = response.headers()[RETRY_AFTER_HEADER],
                 ),
             )
         }
     }
+
+    suspend fun <T> executeVoid(request: suspend () -> Response<ApiEnvelope<T>>) {
+        val response = try {
+            request()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (io: IOException) {
+            throw ApiException(ApiError.Network(io.message))
+        } catch (serialization: SerializationException) {
+            throw ApiException(ApiError.InvalidResponse(null, serialization.message))
+        }
+        if (!response.isSuccessful) {
+            val error = try {
+                errorParser.fromHttpError(response.code(), response.errorBody()?.string(), response.headers()[RETRY_AFTER_HEADER])
+            } catch (io: IOException) {
+                ApiError.Network(io.message, response.headers()[RETRY_AFTER_HEADER])
+            }
+            throw ApiException(error)
+        }
+        val envelope = response.body()
+            ?: throw ApiException(ApiError.InvalidResponse(response.code(), "Response body was empty"))
+        if (envelope.success != true) {
+            throw ApiException(
+                ApiError.Rejected(
+                    httpStatus = response.code(),
+                    code = envelope.code,
+                    message = envelope.message,
+                    fieldErrors = envelope.errors.orEmpty(),
+                    retryAfter = response.headers()[RETRY_AFTER_HEADER],
+                ),
+            )
+        }
+        if (envelope.data != null && envelope.data != JsonNull) {
+            throw ApiException(ApiError.InvalidResponse(response.code(), "Void response contained data"))
+        }
+    }
 }
+
+private const val RETRY_AFTER_HEADER = "Retry-After"

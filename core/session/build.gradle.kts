@@ -1,6 +1,7 @@
 plugins { alias(libs.plugins.android.library) }
 
 dependencies {
+    implementation(libs.koin.core)
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }

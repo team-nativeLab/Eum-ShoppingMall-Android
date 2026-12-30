@@ -11,6 +11,15 @@ import com.nativelap.eumshoppingmall.ui.common.MainNavigationTab
 class EumMainNavigator(
     private val state: EumMainNavigationState,
 ) {
+    fun resetToLogin() {
+        state.backStacks.forEach { (tab, backStack) ->
+            backStack.clear()
+            backStack.add(tab.rootDestination())
+        }
+        state.topLevelIndex = EumStartTab.ordinal
+        state.currentBackStack.add(EumDestination.Login())
+    }
+
     // 다른 탭으로 전환하고, 이미 선택된 탭을 다시 누르면 그 탭을 루트까지 되돌린다.
     fun navigateToTab(tab: MainNavigationTab) {
         if (state.currentTab == tab) {

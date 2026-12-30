@@ -105,45 +105,26 @@ fun AccountSettingsScreen(uiModel: AccountSettingUiModel, onEvent: (AccountSetti
                                 }
                             }
                         }
-                        if (uiModel.isLoggedIn) {
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(EumSpacing.x12)) {
-                                    MarketingIntro()
+                    }
+                    if (uiModel.isMarketingConsentWithdrawalAvailable || !uiModel.isLoggedIn) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(EumSpacing.x12)) {
+                                MarketingIntro()
+                                if (uiModel.isMarketingConsentWithdrawalAvailable) {
                                     SettingSection(null) {
-                                        SettingSwitchRow(stringResource(R.string.settings_marketing_app), enabled = uiModel.isAppMarketingEnabled, isInteractive = uiModel.areTogglesAvailable, onClick = { onEvent(AccountSettingsScreenEvent.MarketingChanged("app", !uiModel.isAppMarketingEnabled)) })
-                                        SettingDivider()
-                                        SettingSwitchRow(stringResource(R.string.settings_marketing_sms), enabled = uiModel.isSmsMarketingEnabled, isInteractive = uiModel.areTogglesAvailable, onClick = { onEvent(AccountSettingsScreenEvent.MarketingChanged("sms", !uiModel.isSmsMarketingEnabled)) })
-                                        SettingDivider()
-                                        SettingSwitchRow(stringResource(R.string.settings_marketing_email), enabled = uiModel.isEmailMarketingEnabled, isInteractive = uiModel.areTogglesAvailable, onClick = { onEvent(AccountSettingsScreenEvent.MarketingChanged("email", !uiModel.isEmailMarketingEnabled)) })
-                                        SettingDivider()
-                                        SettingSwitchRow(stringResource(R.string.settings_marketing_night), stringResource(R.string.settings_marketing_night_description), uiModel.isNightMarketingEnabled, isInteractive = uiModel.areTogglesAvailable, onClick = { onEvent(AccountSettingsScreenEvent.MarketingChanged("night", !uiModel.isNightMarketingEnabled)) })
+                                        SettingNavigationRow("마케팅 수신 동의 철회", showChevron = false) {
+                                            onEvent(AccountSettingsScreenEvent.MarketingChanged("withdraw", false))
+                                        }
                                     }
                                     if (uiModel.lastConsentChangedLabel.isNotBlank()) {
                                         Text(stringResource(R.string.settings_consent_changed, uiModel.lastConsentChangedLabel), style = EumTypographyTokens.caption, color = MaterialTheme.eumColors.textTertiary)
                                     }
-                                }
-                            }
-                        } else {
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(EumSpacing.x12)) {
-                                    MarketingIntro()
+                                } else {
                                     Column(
                                         Modifier.fillMaxWidth().border(1.dp, MaterialTheme.eumColors.lineNeutral, RoundedCornerShape(EumRadius.x12)).padding(EumSpacing.x20),
                                         verticalArrangement = Arrangement.spacedBy(EumSpacing.x12),
                                     ) {
                                         Text(stringResource(R.string.settings_guest_marketing_message), style = MaterialTheme.typography.bodySmall)
-                                        // 수신 설정이 준비 중이면 로그인으로 해결되는 문제가 아니므로 로그인 버튼을 두지 않는다.
-                                        if (uiModel.areTogglesAvailable) {
-                                            OutlinedButton(
-                                                onClick = { onEvent(AccountSettingsScreenEvent.LoginClicked) },
-                                                shape = RoundedCornerShape(EumRadius.x8),
-                                                border = BorderStroke(1.dp, MaterialTheme.eumColors.textPrimary),
-                                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.eumColors.textPrimary),
-                                                contentPadding = PaddingValues(horizontal = EumSpacing.x16),
-                                            ) {
-                                                Text(stringResource(R.string.account_login), style = MaterialTheme.typography.labelMedium)
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -177,7 +158,7 @@ fun AccountSettingsScreen(uiModel: AccountSettingUiModel, onEvent: (AccountSetti
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(EumSpacing.x12)) {
                                 SettingSection(stringResource(R.string.settings_account)) {
-                                    SettingNavigationRow(stringResource(R.string.account_logout), showChevron = false, note = stringResource(R.string.settings_preparing)) { onEvent(AccountSettingsScreenEvent.LogoutClicked) }
+                                    SettingNavigationRow(stringResource(R.string.account_logout), showChevron = false) { onEvent(AccountSettingsScreenEvent.LogoutClicked) }
                                 }
                                 Text(
                                     stringResource(R.string.account_withdrawal),
